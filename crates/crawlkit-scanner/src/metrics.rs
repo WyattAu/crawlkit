@@ -95,15 +95,10 @@ impl Reservoir {
     }
 
     fn percentile(&self, p: usize) -> Option<u64> {
-        if self.samples.is_empty() {
-            return None;
-        }
+        // nearest-rank: ceil(p*n/100) rank (algo-stream contract)
         let mut sorted = self.samples.clone();
         sorted.sort_unstable();
-        let idx = (sorted.len() * p / 100)
-            .saturating_sub(1)
-            .min(sorted.len() - 1);
-        Some(sorted[idx])
+        algo_stream::nearest_rank(&sorted, p, 100).copied()
     }
 
     fn len(&self) -> usize {

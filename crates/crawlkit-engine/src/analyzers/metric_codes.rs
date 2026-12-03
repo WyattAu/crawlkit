@@ -58,10 +58,24 @@ pub const METRIC_CODES: &[&str] = &[
     // Entity extraction
     "ENTITY001", // People entities detected
     "ENTITY002", // Organization entities detected
-    "ENTITY003", // Location entities detected
-    "ENTITY004", // Detected topics and themes
-    "ENTITY005", // Content sentiment analysis
-    "ENTITY006", // Entity counts per page
+    // Agent readiness and discovery (AIREADY): informational scoring of the
+    // site's agentic-crawler surface. These are measurements of what is
+    // published (robots directives, Content-Signal, discovery documents), not
+    // defects — excluding them hid the agent-readiness audit from the
+    // page-metrics export entirely (2026-12-03).
+    "AIREADY-SUMMARY",    // site-level pass accounting (homepage)
+    "AIREADY-ROBOTS",     // robots.txt served with directives
+    "AIREADY-SITEMAP",    // sitemap referenced from robots.txt
+    "AIREADY-SIGNAL",     // Content-Signal directives
+    "AIREADY-AICRAWL",    // explicit AI-crawler rules
+    "AIREADY-LINKHDR",    // discovery Link headers on /
+    "AIREADY-APICATALOG", // /.well-known/api-catalog
+    "AIREADY-AGSKILLS",   // /.well-known/ agent-skills index
+    "AIREADY-MCPCARD",    // /.well-known/mcp/server-card.json
+    "ENTITY003",          // Location entities detected
+    "ENTITY004",          // Detected topics and themes
+    "ENTITY005",          // Content sentiment analysis
+    "ENTITY006",          // Entity counts per page
     // Composite scores
     "A11YSC001",    // Accessibility compliance score
     "MOB-SCORE001", // Mobile friendliness score

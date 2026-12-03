@@ -98,10 +98,17 @@ impl Ord for QueueEntry {
     fn cmp(&self, other: &Self) -> Ordering {
         // Min-heap: lower priority value = higher priority = should come first
         // BinaryHeap pops the largest, so we reverse the comparison.
+        //   (2026-12-03) The URL tie-break previously compared reversed, which
+        // made alphabetically-LAST URLs pop first: at equal priority the blog
+        // corpus (/blog/…) permanently outranked the seed homepage (/), and
+        // capped crawls never reached the money pages at all. Tie-breaks now
+        // prefer SHALLOW depth first (the seed and money pages beat deep blog
+        // posts), then the plain URL ordering.
         other
             .priority
             .cmp(&self.priority)
-            .then_with(|| other.url.as_str().cmp(self.url.as_str()))
+            .then_with(|| self.depth.cmp(&other.depth))
+            .then_with(|| self.url.as_str().cmp(other.url.as_str()))
     }
 }
 

@@ -436,37 +436,6 @@ impl AgentReadinessAnalyzer {
                         Severity::Warning,
                     ));
                 }
-
-                // --- Summary: explicit pass accounting (2026-12-03) -------
-                // A fully-passing site emits no per-check findings, which is
-                // indistinguishable from "the analyzer never ran". Emit one
-                // Info summary on the homepage so operators can tell the two
-                // apart (and so the AIREADY code family is visible in every
-                // crawl's output).
-                if is_homepage(&url) {
-                    let robots_ok = summary.has_user_agent && summary.has_crawl_directive;
-                    let sitemap_ok = !summary.sitemaps.is_empty();
-                    let signal_ok = !summary.content_signals.is_empty();
-                    let aicrawl_ok = summary.has_ai_crawler_rules;
-                    let passed = usize::from(robots_ok)
-                        + usize::from(sitemap_ok)
-                        + usize::from(signal_ok)
-                        + usize::from(aicrawl_ok);
-                    findings.push(finding(
-                        "AIREADY-SUMMARY",
-                        &format!("Agent-readiness: {passed}/4 site-level checks pass"),
-                        format!(
-                            "Robots directives served: {}. Sitemap referenced: {}. \
-                             Content-Signal declared: {}. Explicit AI-crawler rules: {}.",
-                            robots_ok, sitemap_ok, signal_ok, aicrawl_ok,
-                        ),
-                        "A 4/4 score means agentic crawlers can discover the sitemap, \
-                         the content-usage policy, and the site's AI-crawler rules. \
-                         Fix any failing check above.",
-                        &url,
-                        Severity::Info,
-                    ));
-                }
             }
         }
 

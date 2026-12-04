@@ -494,6 +494,10 @@ impl Storage {
                 tenant_id     TEXT
             );
 
+            -- NOTE: legacy schema, never written by the current pipeline. Image
+            -- data lives as aggregate columns on `pages` (images_total,
+            -- images_missing_alt). Queried this table expecting rows and lost
+            -- time (2026-12-04) — do not treat emptiness as a collection bug.
             CREATE TABLE IF NOT EXISTS images (
                 id            TEXT PRIMARY KEY,
                 page_id       TEXT NOT NULL REFERENCES pages(id),

@@ -18,6 +18,7 @@
     clippy::useless_conversion
 )]
 use crate::analyzers::{AnalysisContext, Analyzer, Finding};
+use crate::char_safe::safe_prefix;
 use crate::types::{IssueCategory, Severity};
 
 /// Extracts actual CSS from a page as individual rule blocks.
@@ -830,7 +831,7 @@ impl Analyzer for AriaRequiredAttributesAnalyzerV2 {
                 let role_pattern = format!("role=\"{role}\"");
                 if let Some(pos) = lower.find(&role_pattern) {
                     let after = &lower[pos + role_pattern.len()..];
-                    let segment = &after[..after.len().min(300)];
+                    let segment = safe_prefix(after, 300);
                     match *role {
                         "progressbar" => {
                             if !segment.contains("aria-valuenow") {

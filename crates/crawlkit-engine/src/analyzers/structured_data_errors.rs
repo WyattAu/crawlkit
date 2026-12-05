@@ -91,7 +91,7 @@ impl Analyzer for JsonLdValidityAnalyzer {
                             "block {}: {} (starts {:?})",
                             i + 1,
                             e,
-                            &raw[..raw.len().min(60)]
+                            crate::char_safe::safe_prefix(raw, 60)
                         )
                     })
             })

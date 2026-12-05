@@ -48,9 +48,10 @@ impl Analyzer for ContentFreshnessScoreAnalyzer {
             if let Some(dp) = sd.data.get("datePublished").and_then(|v| v.as_str()) {
                 if !dp.is_empty() {
                     date_found = true;
-                    if let Ok(parsed) =
-                        chrono::NaiveDate::parse_from_str(&dp[..dp.len().min(10)], "%Y-%m-%d")
-                    {
+                    if let Ok(parsed) = chrono::NaiveDate::parse_from_str(
+                        crate::char_safe::safe_prefix(dp, 10),
+                        "%Y-%m-%d",
+                    ) {
                         // Compare against today, not a frozen audit date.
                         let today = chrono::Utc::now().date_naive();
                         let age = (today - parsed).num_days();

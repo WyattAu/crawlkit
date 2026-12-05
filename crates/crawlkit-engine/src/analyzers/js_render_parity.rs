@@ -200,7 +200,7 @@ fn parseable_jsonld_count(html: &str, base_url: &url::Url) -> usize {
 fn head_signatures(html: &str) -> (Option<String>, Option<String>) {
     let lower = html.to_ascii_lowercase();
     let head_end = lower.find("</head>").unwrap_or(lower.len());
-    let head = &html[..head_end.min(html.len())];
+    let head = crate::char_safe::safe_prefix(html, head_end);
 
     let title = {
         let l = head.to_ascii_lowercase();

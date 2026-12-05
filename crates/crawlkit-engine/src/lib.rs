@@ -105,6 +105,7 @@ pub mod backlinks;
 /// ensuring the crawler stays within resource budgets.
 #[cfg(feature = "unstable-legacy")]
 pub mod backpressure;
+pub mod char_safe;
 /// Rendering JavaScript by invoking a Chrome binary directly.
 ///
 /// Needs no Node runtime and no npm package, which is what makes it usable on

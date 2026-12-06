@@ -1,6 +1,7 @@
 name: Deploy Documentation
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -56,6 +57,12 @@ jobs:
         working-directory: web
         run: npm run build
 
+      - name: Add llms.txt and robots.txt
+        run: |
+          printf '%s\n' "# CrawlKit" "" "> Site crawl kit for SEO and AEO analysis. Part of the WyattAu estate." \
+            "## Docs" "" "- [CrawlKit site](https://crawlkit.wyattau.com/)" "- [Source](https://github.com/WyattAu/crawlkit)" \
+            "- [Wyatt's Notes hub](https://wyattsnotes.wyattau.com/)" "- [Estate tools](https://tools.wyattau.com/)" > web/dist/llms.txt
+          printf '%s\n' "User-agent: *" "Allow: /" > web/dist/robots.txt
       - name: Upload artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

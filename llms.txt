@@ -1,0 +1,15 @@
+# crawlkit
+
+> High-performance Rust web crawler and SEO analysis toolkit with 28 analyzers, WASM plugin system, and enterprise features. Part of the WyattAu estate: https://wyattsnotes.wyattau.com
+
+## Crates
+
+- [crawlkit-engine](https://docs.rs/crawlkit-engine): v2.0.0, High-performance Rust web crawler and SEO analysis toolkit with 28 analyzers, WASM plugin system, and enterprise features
+- [crawlkit-plugin-sdk](https://docs.rs/crawlkit-plugin-sdk): v1.0.0, SDK for building crawlkit WASM plugins
+
+## Docs
+
+- [crawlkit site](https://crawlkit.wyattau.com/)
+- [Source](https://github.com/WyattAu/crawlkit)
+- [Wyatt's Notes hub](https://wyattsnotes.wyattau.com/)
+- [Estate tools](https://tools.wyattau.com/)

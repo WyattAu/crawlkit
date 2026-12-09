@@ -1,4 +1,27 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+
+// Compiled rule regexes, cached by pattern string.
+//
+// Rules repeat across candidates and pages; without this cache the same
+// pattern was recompiled for every candidate on every page.
+#[allow(clippy::expect_used)]
+static RULE_REGEX_CACHE: LazyLock<Mutex<HashMap<String, Option<regex::Regex>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Compile (or fetch from the cache) a rule regex. `None` for invalid
+/// patterns, matching the previous per-call `Regex::new(...).ok()` behavior.
+#[allow(clippy::expect_used)]
+fn compiled_rule_regex(pattern: &str) -> Option<regex::Regex> {
+    let mut cache = RULE_REGEX_CACHE.lock().expect("rule regex cache lock");
+    if let Some(re) = cache.get(pattern) {
+        return re.clone();
+    }
+    let compiled = regex::Regex::new(pattern).ok();
+    cache.insert(pattern.to_string(), compiled.clone());
+    compiled
+}
 
 /// Configuration for declarative custom extraction rules.
 ///
@@ -82,8 +105,8 @@ pub fn extract_page(page_html: &str, rules: &[ExtractionRule]) -> Vec<Extraction
                     .to_string(),
             };
 
-            let value = if let Some(ref regex) = rule.regex {
-                if let Ok(re) = regex::Regex::new(regex) {
+            let value = if let Some(ref pattern) = rule.regex {
+                if let Some(re) = compiled_rule_regex(pattern) {
                     let group = rule.capture_group.unwrap_or(0);
                     re.captures(&raw)
                         .and_then(|cap| cap.get(group))

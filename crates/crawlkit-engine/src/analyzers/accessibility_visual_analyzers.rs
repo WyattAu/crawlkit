@@ -5,11 +5,33 @@
 
 #![allow(clippy::unwrap_used)]
 
+use std::sync::LazyLock;
+
 use regex::Regex;
 
 use crate::types::{IssueCategory, Severity};
 
 use super::{AnalysisContext, Analyzer, Finding};
+
+// Compiled once, not per page: these patterns were recompiled on every call.
+#[allow(clippy::expect_used)]
+static RGB_FUNCTION_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)").expect("valid regex")
+});
+#[allow(clippy::expect_used)]
+static COLOR_THEN_BG_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"style\s*=\s*["'][^"']*color\s*:\s*([^;"']+)[^"']*background(?:-color)?\s*:\s*([^;"']+)["']"#,
+    )
+    .expect("valid regex")
+});
+#[allow(clippy::expect_used)]
+static BG_THEN_COLOR_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"style\s*=\s*["'][^"']*background(?:-color)?\s*:\s*([^;"']+)[^"']*color\s*:\s*([^;"']+)["']"#,
+    )
+    .expect("valid regex")
+});
 
 // ---------------------------------------------------------------------------
 // Color Contrast Analyzer (WCAG 1.4.3)
@@ -66,8 +88,7 @@ impl ColorContrastAnalyzer {
     }
 
     fn parse_rgb_function(val: &str) -> Option<(u8, u8, u8)> {
-        let re = Regex::new(r"rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)").ok()?;
-        let caps = re.captures(val)?;
+        let caps = RGB_FUNCTION_RE.captures(val)?;
         let r: u8 = caps[1].parse().ok()?;
         let g: u8 = caps[2].parse().ok()?;
         let b: u8 = caps[3].parse().ok()?;
@@ -107,12 +128,7 @@ impl ColorContrastAnalyzer {
 
     fn extract_color_pairs(html: &str) -> Vec<((u8, u8, u8), (u8, u8, u8))> {
         let mut pairs = Vec::new();
-        let Ok(re) = Regex::new(
-            r#"style\s*=\s*["'][^"']*color\s*:\s*([^;"']+)[^"']*background(?:-color)?\s*:\s*([^;"']+)["']"#,
-        ) else {
-            return pairs;
-        };
-        for cap in re.captures_iter(html) {
+        for cap in COLOR_THEN_BG_RE.captures_iter(html) {
             if let (Some(fg), Some(bg)) = (
                 Self::parse_color_value(&cap[1]),
                 Self::parse_color_value(&cap[2]),
@@ -121,12 +137,7 @@ impl ColorContrastAnalyzer {
             }
         }
 
-        let Ok(re2) = Regex::new(
-            r#"style\s*=\s*["'][^"']*background(?:-color)?\s*:\s*([^;"']+)[^"']*color\s*:\s*([^;"']+)["']"#,
-        ) else {
-            return pairs;
-        };
-        for cap in re2.captures_iter(html) {
+        for cap in BG_THEN_COLOR_RE.captures_iter(html) {
             if let (Some(bg), Some(fg)) = (
                 Self::parse_color_value(&cap[1]),
                 Self::parse_color_value(&cap[2]),

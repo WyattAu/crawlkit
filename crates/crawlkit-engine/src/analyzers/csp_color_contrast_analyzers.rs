@@ -5,9 +5,29 @@
 
 #![allow(clippy::unwrap_used)]
 
+use std::sync::LazyLock;
+
+use regex::Regex;
+
 use crate::types::{IssueCategory, Severity};
 
 use super::{AnalysisContext, Analyzer, Finding};
+
+// Compiled once, not per page: these patterns were recompiled on every call.
+#[allow(clippy::expect_used)]
+static HEX_COLOR_THEN_BG_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"style\s*=\s*["'][^"']*color\s*:\s*(#[0-9a-fA-F]{3,6})[^"']*background(?:-color)?\s*:\s*(#[0-9a-fA-F]{3,6})["']"#,
+    )
+    .expect("valid regex")
+});
+#[allow(clippy::expect_used)]
+static HEX_BG_THEN_COLOR_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"style\s*=\s*["'][^"']*background(?:-color)?\s*:\s*(#[0-9a-fA-F]{3,6})[^"']*color\s*:\s*(#[0-9a-fA-F]{3,6})["']"#,
+    )
+    .expect("valid regex")
+});
 
 // =========================================================================
 // CspDirectiveValidator — CSPDIR001
@@ -120,24 +140,13 @@ impl ColorContrastTextAnalyzer {
     }
 
     fn extract_text_color_pairs(body: &str) -> Vec<((u8, u8, u8), (u8, u8, u8))> {
-        use regex::Regex;
         let mut pairs = Vec::new();
-        let Ok(re) = Regex::new(
-            r#"style\s*=\s*["'][^"']*color\s*:\s*(#[0-9a-fA-F]{3,6})[^"']*background(?:-color)?\s*:\s*(#[0-9a-fA-F]{3,6})["']"#,
-        ) else {
-            return pairs;
-        };
-        for cap in re.captures_iter(body) {
+        for cap in HEX_COLOR_THEN_BG_RE.captures_iter(body) {
             if let (Some(fg), Some(bg)) = (Self::parse_hex(&cap[1]), Self::parse_hex(&cap[2])) {
                 pairs.push((fg, bg));
             }
         }
-        let Ok(re2) = Regex::new(
-            r#"style\s*=\s*["'][^"']*background(?:-color)?\s*:\s*(#[0-9a-fA-F]{3,6})[^"']*color\s*:\s*(#[0-9a-fA-F]{3,6})["']"#,
-        ) else {
-            return pairs;
-        };
-        for cap in re2.captures_iter(body) {
+        for cap in HEX_BG_THEN_COLOR_RE.captures_iter(body) {
             if let (Some(bg), Some(fg)) = (Self::parse_hex(&cap[1]), Self::parse_hex(&cap[2])) {
                 pairs.push((fg, bg));
             }
@@ -233,14 +242,8 @@ impl ColorContrastLinkAnalyzer {
     }
 
     fn extract_link_color_pairs(body: &str) -> Vec<((u8, u8, u8), (u8, u8, u8))> {
-        use regex::Regex;
         let mut pairs = Vec::new();
-        let Ok(re) = Regex::new(
-            r#"style\s*=\s*["'][^"']*color\s*:\s*(#[0-9a-fA-F]{3,6})[^"']*background(?:-color)?\s*:\s*(#[0-9a-fA-F]{3,6})["']"#,
-        ) else {
-            return pairs;
-        };
-        for cap in re.captures_iter(body) {
+        for cap in HEX_COLOR_THEN_BG_RE.captures_iter(body) {
             if let (Some(fg), Some(bg)) = (Self::parse_hex(&cap[1]), Self::parse_hex(&cap[2])) {
                 pairs.push((fg, bg));
             }

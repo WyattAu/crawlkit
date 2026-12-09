@@ -1931,7 +1931,7 @@ impl AnalyzerRegistry {
     /// completion order cannot affect downstream output.
     pub fn analyze(&self, ctx: &AnalysisContext) -> Vec<Finding> {
         #[cfg(feature = "full")]
-        let mut findings: Vec<Finding> = {
+        let findings: Vec<Finding> = {
             use rayon::prelude::*;
             self.analyzers
                 .par_iter()
@@ -1939,18 +1939,17 @@ impl AnalyzerRegistry {
                 .collect()
         };
         #[cfg(not(feature = "full"))]
-        let mut findings: Vec<Finding> = self
+        let findings: Vec<Finding> = self
             .analyzers
             .iter()
             .flat_map(|a| self.run_analyzer_isolated(a.as_ref(), ctx))
             .collect();
 
-        // Canonical ordering: stable sort by (code, url) so identical input
-        // always produces identical output regardless of parallel scheduling.
-        findings.sort_by(|a, b| a.code.cmp(&b.code).then_with(|| a.url.cmp(&b.url)));
-
         // Collapse the same defect reported by several analyzer families under
         // different codes (see `dedupe` for the measured impact).
+        // `collapse_duplicates` is order-independent — it canonicalizes each
+        // family internally — so a single post-dedupe sort by (code, url)
+        // yields identical output regardless of parallel scheduling.
         let mut findings = dedupe::collapse_duplicates(findings);
         findings.sort_by(|a, b| a.code.cmp(&b.code).then_with(|| a.url.cmp(&b.url)));
         findings

@@ -124,7 +124,9 @@ type AliasMap = HashMap<Key, Vec<String>>;
 /// Collapse duplicate findings on a single page.
 ///
 /// Returns the deduplicated findings plus, for each surviving finding, the codes
-/// that had reported the same defect. Input order is preserved.
+/// that had reported the same defect. The result is order-independent: each
+/// family is processed in canonical `(code, url)` order, so callers do not need
+/// to pre-sort (a stable post-dedupe sort orders the final output).
 #[must_use]
 pub fn collapse_duplicates(findings: Vec<Finding>) -> Vec<Finding> {
     if findings.len() < 2 {
@@ -150,38 +152,57 @@ pub fn collapse_duplicates(findings: Vec<Finding>) -> Vec<Finding> {
     // Every member's code is recorded, including those whose finding is
     // suppressed, so a user filtering on any of the codes still surfaces the
     // defect.
-    let mut representative: HashMap<Key, usize> = HashMap::new();
-    let mut aliases: AliasMap = HashMap::new();
-    let mut out: Vec<Finding> = Vec::with_capacity(findings.len());
-
+    //
+    // Families are independent — the logic below only ever looks at one
+    // family's members — so grouping by key and sorting each family by
+    // (code, url) makes the whole function independent of arrival order. The
+    // per-family order matches what `analyze`'s pre-sort used to feed in, so
+    // the surviving members are byte-identical to the sorted-input behavior.
+    let mut families: HashMap<Key, Vec<Finding>> = HashMap::new();
+    let mut family_order: Vec<Key> = Vec::new();
     for f in findings {
         let key = defect_key_of(&f);
-        aliases.entry(key.clone()).or_default().push(f.code.clone());
+        if !families.contains_key(&key) {
+            family_order.push(key.clone());
+        }
+        families.entry(key).or_default().push(f);
+    }
 
-        match representative.get(&key).copied() {
-            Some(idx) => {
-                // Never collapse two findings from the *same* analyzer. Several
-                // analyzers legitimately report once per offending element
-                // under a single code — generic anchor text, one finding per
-                // link — and those are distinct defects that must all survive.
-                // Only genuinely redundant cross-code reports are merged.
-                if out[idx].code == f.code {
-                    out.push(f);
-                    continue;
-                }
-                // Replace the whole representative rather than copying severity
-                // across. Strictly-more-severe keeps this order-independent: the
-                // maximum survives regardless of the order members arrive in, and
-                // ties are broken by the caller's (code, url) sort.
-                if severity_rank(f.severity) < severity_rank(out[idx].severity) {
-                    out[idx] = f;
-                }
+    let mut aliases: AliasMap = HashMap::new();
+    let mut out: Vec<Finding> = Vec::with_capacity(family_order.len());
+
+    for key in family_order {
+        let Some(slot) = families.get_mut(&key) else {
+            continue;
+        };
+        let mut members = std::mem::take(slot);
+        members.sort_by(|a, b| a.code.cmp(&b.code).then_with(|| a.url.cmp(&b.url)));
+
+        let mut rep = members.remove(0);
+        let mut family_codes = vec![rep.code.clone()];
+        let mut same_code_tail: Vec<Finding> = Vec::new();
+        for f in members {
+            family_codes.push(f.code.clone());
+            // Never collapse two findings from the *same* analyzer. Several
+            // analyzers legitimately report once per offending element
+            // under a single code — generic anchor text, one finding per
+            // link — and those are distinct defects that must all survive.
+            // Only genuinely redundant cross-code reports are merged.
+            if f.code == rep.code {
+                same_code_tail.push(f);
+                continue;
             }
-            None => {
-                representative.insert(key, out.len());
-                out.push(f);
+            // Replace the whole representative rather than copying severity
+            // across. Strictly-more-severe over the canonical in-family order
+            // keeps the maximum surviving; ties keep the lowest (code, url).
+            if severity_rank(f.severity) < severity_rank(rep.severity) {
+                rep = f;
             }
         }
+
+        aliases.insert(key, family_codes);
+        out.push(rep);
+        out.extend(same_code_tail);
     }
 
     for codes in aliases.values_mut() {
@@ -562,8 +583,8 @@ mod tests {
         }
     }
 
-    /// Equal severities keep the first, which the caller's `(code, url)` sort
-    /// makes deterministic.
+    /// Equal severities keep the lowest (code, url) — canonical regardless of
+    /// arrival order, no caller pre-sort needed.
     #[test]
     fn equal_severity_keeps_first_and_is_stable() {
         let findings = vec![
@@ -572,9 +593,62 @@ mod tests {
         ];
         let out = collapse_duplicates(findings.clone());
         assert_eq!(out.len(), 1);
-        assert_eq!(out[0].code, "AAA", "ties go to the first in sorted order");
+        assert_eq!(out[0].code, "AAA", "ties go to the lowest code");
         let again = collapse_duplicates(findings);
         assert_eq!(out[0].code, again[0].code);
+    }
+
+    /// The full result — survivors, representative choice, and alias
+    /// descriptions — is identical for any input ordering. `analyze` no longer
+    /// pre-sorts, so this is the property that keeps parallel output
+    /// deterministic.
+    #[test]
+    fn result_is_identical_for_any_input_order() {
+        let mut members = vec![
+            f("https://e.com/", "BBB", "Same defect", Severity::Warning),
+            f("https://e.com/", "ZZZ", "Same defect", Severity::Error),
+            // Same-code per-element reports must all survive.
+            f(
+                "https://e.com/a",
+                "AAA",
+                "Generic anchor text",
+                Severity::Info,
+            ),
+            f(
+                "https://e.com/a",
+                "AAA",
+                "Generic anchor text",
+                Severity::Info,
+            ),
+        ];
+        let sorted = |mut fs: Vec<Finding>| -> Vec<(String, String, String, u8)> {
+            fs.sort_by(|a, b| a.code.cmp(&b.code).then_with(|| a.url.cmp(&b.url)));
+            fs.iter()
+                .map(|f| {
+                    (
+                        f.code.clone(),
+                        f.url.clone(),
+                        f.title.clone(),
+                        severity_rank(f.severity),
+                    )
+                })
+                .collect()
+        };
+        let expected = sorted(collapse_duplicates(members.clone()));
+        // Every rotation must produce the same canonical result.
+        for _ in 0..members.len() {
+            members.rotate_left(1);
+            assert_eq!(
+                sorted(collapse_duplicates(members.clone())),
+                expected,
+                "output must not depend on input order"
+            );
+        }
+        // The family representative is the severe member; both AAA reports live.
+        assert_eq!(expected.len(), 3);
+        assert_eq!(expected[0].0, "AAA");
+        assert_eq!(expected[1].0, "AAA");
+        assert_eq!(expected[2].0, "ZZZ");
     }
 
     /// Family severity is still the maximum — the fix changed which finding

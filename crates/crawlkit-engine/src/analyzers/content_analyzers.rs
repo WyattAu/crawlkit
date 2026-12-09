@@ -14,6 +14,7 @@
     clippy::manual_contains
 )]
 use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
 
 use regex::Regex;
 
@@ -23,6 +24,20 @@ use super::{
     count_sentences, count_syllables, flesch_kincaid_grade, flesch_reading_ease, is_utility_page,
     AnalysisContext, Analyzer, Finding, STOP_WORDS,
 };
+
+// Compiled once, not per page: these patterns were recompiled on every call.
+#[allow(clippy::expect_used)]
+static RDFA_PROPERTY_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(?i)property\s*=\s*["']([^"']*)["']"#).expect("valid regex"));
+#[allow(clippy::expect_used)]
+static RDFA_VOCAB_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(?i)vocab\s*=\s*["']([^"']+)["']"#).expect("valid regex"));
+#[allow(clippy::expect_used)]
+static RDFA_TYPEOF_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(?i)typeof\s*=\s*["']([^"']+)["']"#).expect("valid regex"));
+#[allow(clippy::expect_used)]
+static MICRODATA_ITEMTYPE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(?i)itemtype\s*=\s*["']([^"']+)["']"#).expect("valid regex"));
 
 /// Required properties per Schema.org type (subset).
 const REQUIRED_PROPERTIES: &[(&str, &[&str])] = &[
@@ -1136,7 +1151,7 @@ impl RdfaValidator {
 
     /// True when some `property="..."` value is not OG/Twitter-namespaced.
     fn has_non_namespaced_property(body: &str) -> bool {
-        let re = Regex::new(r#"(?i)property\s*=\s*["']([^"']*)["']"#).unwrap();
+        let re = &*RDFA_PROPERTY_RE;
         let has = re.captures_iter(body).any(|c| {
             let v = c.get(1).map(|m| m.as_str()).unwrap_or("");
             let namespaced = v.starts_with("og:")
@@ -1154,20 +1169,16 @@ impl RdfaValidator {
 
     fn extract_vocabs(body: &str) -> Vec<String> {
         let mut vocabs = Vec::new();
-        if let Ok(re) = Regex::new(r#"(?i)vocab\s*=\s*["']([^"']+)["']"#) {
-            if let Some(caps) = re.captures_iter(body).next() {
-                vocabs.push(caps[1].to_string());
-            }
+        if let Some(caps) = RDFA_VOCAB_RE.captures_iter(body).next() {
+            vocabs.push(caps[1].to_string());
         }
         vocabs
     }
 
     fn extract_typeofs(body: &str) -> Vec<String> {
         let mut types = Vec::new();
-        if let Ok(re) = Regex::new(r#"(?i)typeof\s*=\s*["']([^"']+)["']"#) {
-            for caps in re.captures_iter(body) {
-                types.push(caps[1].to_string());
-            }
+        for caps in RDFA_TYPEOF_RE.captures_iter(body) {
+            types.push(caps[1].to_string());
         }
         types
     }
@@ -1326,10 +1337,8 @@ impl MicrodataValidator {
 
     fn extract_itemtype(body: &str) -> Vec<String> {
         let mut types = Vec::new();
-        if let Ok(re) = Regex::new(r#"(?i)itemtype\s*=\s*["']([^"']+)["']"#) {
-            for caps in re.captures_iter(body) {
-                types.push(caps[1].to_string());
-            }
+        for caps in MICRODATA_ITEMTYPE_RE.captures_iter(body) {
+            types.push(caps[1].to_string());
         }
         types
     }

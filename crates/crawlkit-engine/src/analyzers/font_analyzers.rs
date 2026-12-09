@@ -5,11 +5,30 @@
 //! Extracted from `security_analyzers.rs` as a Phase 2 SRP step. The public
 //! analyzer name and behavior are preserved through re-exports in `mod.rs`.
 
+use std::sync::LazyLock;
+
 use regex::Regex;
 
 use crate::types::{IssueCategory, Severity};
 
 use super::{AnalysisContext, Analyzer, Finding};
+
+// Compiled once, not per page: these four patterns were recompiled on every
+// call (every page, every analyzer run).
+#[allow(clippy::expect_used)]
+static INLINE_FONT_SIZE_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"style\s*=\s*["'][^"']*font-size\s*:\s*([^;"']+)["']"#).expect("valid regex")
+});
+#[allow(clippy::expect_used)]
+static STYLE_BLOCK_FONT_SIZE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"font-size\s*:\s*([^;}]+)"#).expect("valid regex"));
+#[allow(clippy::expect_used)]
+static INLINE_LINE_HEIGHT_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"style\s*=\s*["'][^"']*line-height\s*:\s*([^;"']+)["']"#).expect("valid regex")
+});
+#[allow(clippy::expect_used)]
+static STYLE_BLOCK_LINE_HEIGHT_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"line-height\s*:\s*([^;}]+)"#).expect("valid regex"));
 
 /// Checks inline and stylesheet font sizes and line heights for accessibility.
 pub struct FontSizeAnalyzer;
@@ -36,11 +55,8 @@ impl FontSizeAnalyzer {
     }
 
     fn extract_inline_font_sizes(html: &str) -> Vec<f64> {
-        let Ok(re) = Regex::new(r#"style\s*=\s*["'][^"']*font-size\s*:\s*([^;"']+)["']"#) else {
-            return Vec::new();
-        };
         let mut sizes = Vec::new();
-        for cap in re.captures_iter(html) {
+        for cap in INLINE_FONT_SIZE_RE.captures_iter(html) {
             if let Some(px) = Self::parse_font_size_px(&cap[1]) {
                 sizes.push(px);
             }
@@ -49,11 +65,8 @@ impl FontSizeAnalyzer {
     }
 
     fn extract_style_block_font_sizes(html: &str) -> Vec<f64> {
-        let Ok(re) = Regex::new(r#"font-size\s*:\s*([^;}]+)"#) else {
-            return Vec::new();
-        };
         let mut sizes = Vec::new();
-        for cap in re.captures_iter(html) {
+        for cap in STYLE_BLOCK_FONT_SIZE_RE.captures_iter(html) {
             if let Some(px) = Self::parse_font_size_px(&cap[1]) {
                 sizes.push(px);
             }
@@ -62,11 +75,8 @@ impl FontSizeAnalyzer {
     }
 
     fn extract_inline_line_heights(html: &str) -> Vec<f64> {
-        let Ok(re) = Regex::new(r#"style\s*=\s*["'][^"']*line-height\s*:\s*([^;"']+)["']"#) else {
-            return Vec::new();
-        };
         let mut heights = Vec::new();
-        for cap in re.captures_iter(html) {
+        for cap in INLINE_LINE_HEIGHT_RE.captures_iter(html) {
             if let Some(lh) = Self::parse_line_height(&cap[1]) {
                 heights.push(lh);
             }
@@ -75,11 +85,8 @@ impl FontSizeAnalyzer {
     }
 
     fn extract_style_block_line_heights(html: &str) -> Vec<f64> {
-        let Ok(re) = Regex::new(r#"line-height\s*:\s*([^;}]+)"#) else {
-            return Vec::new();
-        };
         let mut heights = Vec::new();
-        for cap in re.captures_iter(html) {
+        for cap in STYLE_BLOCK_LINE_HEIGHT_RE.captures_iter(html) {
             if let Some(lh) = Self::parse_line_height(&cap[1]) {
                 heights.push(lh);
             }

@@ -50,6 +50,10 @@ use crate::{AnalysisContext, Finding};
 
 /// Response body cap per probe. Card formats are small JSON documents; the
 /// cap bounds memory when a site serves a tarball or a log at the path.
+/// Only the test fixture (`reachable`) and the `full`-gated real prober
+/// consume it; cfg'd out under `--no-default-features` so the const does
+/// not trip the unused-const gate there.
+#[cfg(any(test, feature = "full"))]
 const MAX_BODY_BYTES: usize = 256 * 1024;
 
 /// Probe path order, shared by the prober loop and the cached results.

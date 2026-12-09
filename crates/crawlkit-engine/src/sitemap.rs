@@ -4,7 +4,7 @@
 //! (sitemap index files). Sitemap URLs are discovered from robots.txt
 //! via `RobotsTxtCache::sitemaps()`.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, LazyLock};
 
 use dashmap::DashMap;
 use quick_xml::events::Event;
@@ -258,45 +258,44 @@ fn parse_sitemapindex(
     Ok(SitemapContent::SitemapIndex(child_urls))
 }
 
+/// Compiled once, not per call: these five patterns were rebuilt inside
+/// per-call `OnceLock` accessor functions on every parse (log_parser idiom).
+#[allow(clippy::expect_used)]
+static SITEMAP_URL_BLOCK_RE: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r"(?s)<url>(.*?)</url>").expect("valid regex"));
+#[allow(clippy::expect_used)]
+static SITEMAP_LOC_RE: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r"(?s)<loc>\s*(.*?)\s*</loc>").expect("valid regex"));
+#[allow(clippy::expect_used)]
+static SITEMAP_LASTMOD_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r"(?s)<lastmod>\s*(.*?)\s*</lastmod>").expect("valid regex")
+});
+#[allow(clippy::expect_used)]
+static SITEMAP_CHANGEFREQ_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r"(?s)<changefreq>\s*(.*?)\s*</changefreq>").expect("valid regex")
+});
+#[allow(clippy::expect_used)]
+static SITEMAP_PRIORITY_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r"(?s)<priority>\s*(.*?)\s*</priority>").expect("valid regex")
+});
+
 /// Regex-based fallback parser for sitemaps.
 ///
 /// Handles cases where quick_xml fails due to namespace-qualified tag names.
-#[allow(clippy::unwrap_used)]
 fn parse_sitemap_regex(xml: &str) -> Result<SitemapContent, SitemapError> {
-    fn url_block_re() -> &'static regex::Regex {
-        static RE: OnceLock<regex::Regex> = OnceLock::new();
-        RE.get_or_init(|| regex::Regex::new(r"(?s)<url>(.*?)</url>").unwrap())
-    }
-    fn loc_re() -> &'static regex::Regex {
-        static RE: OnceLock<regex::Regex> = OnceLock::new();
-        RE.get_or_init(|| regex::Regex::new(r"(?s)<loc>\s*(.*?)\s*</loc>").unwrap())
-    }
-    fn lastmod_re() -> &'static regex::Regex {
-        static RE: OnceLock<regex::Regex> = OnceLock::new();
-        RE.get_or_init(|| regex::Regex::new(r"(?s)<lastmod>\s*(.*?)\s*</lastmod>").unwrap())
-    }
-    fn changefreq_re() -> &'static regex::Regex {
-        static RE: OnceLock<regex::Regex> = OnceLock::new();
-        RE.get_or_init(|| regex::Regex::new(r"(?s)<changefreq>\s*(.*?)\s*</changefreq>").unwrap())
-    }
-    fn priority_re() -> &'static regex::Regex {
-        static RE: OnceLock<regex::Regex> = OnceLock::new();
-        RE.get_or_init(|| regex::Regex::new(r"(?s)<priority>\s*(.*?)\s*</priority>").unwrap())
-    }
-
     let mut entries = Vec::new();
 
-    for cap in url_block_re().captures_iter(xml) {
+    for cap in SITEMAP_URL_BLOCK_RE.captures_iter(xml) {
         let block = &cap[1];
-        if let Some(loc_match) = loc_re().captures(block) {
+        if let Some(loc_match) = SITEMAP_LOC_RE.captures(block) {
             let url = loc_match[1].trim().to_string();
-            let lastmod = lastmod_re()
+            let lastmod = SITEMAP_LASTMOD_RE
                 .captures(block)
                 .map(|m| m[1].trim().to_string());
-            let changefreq = changefreq_re()
+            let changefreq = SITEMAP_CHANGEFREQ_RE
                 .captures(block)
                 .map(|m| m[1].trim().to_string());
-            let priority = priority_re()
+            let priority = SITEMAP_PRIORITY_RE
                 .captures(block)
                 .and_then(|m| m[1].trim().parse().ok());
 
@@ -318,13 +317,8 @@ fn parse_sitemap_regex(xml: &str) -> Result<SitemapContent, SitemapError> {
 }
 
 /// Regex-based fallback parser for sitemap indexes.
-#[allow(clippy::unwrap_used)]
 fn parse_sitemapindex_regex(xml: &str) -> Result<SitemapContent, SitemapError> {
-    fn loc_re() -> &'static regex::Regex {
-        static RE: OnceLock<regex::Regex> = OnceLock::new();
-        RE.get_or_init(|| regex::Regex::new(r"(?s)<loc>\s*(.*?)\s*</loc>").unwrap())
-    }
-    let urls: Vec<String> = loc_re()
+    let urls: Vec<String> = SITEMAP_LOC_RE
         .captures_iter(xml)
         .map(|cap| cap[1].trim().to_string())
         .collect();

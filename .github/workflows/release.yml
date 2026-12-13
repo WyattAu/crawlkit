@@ -150,6 +150,8 @@ jobs:
     name: Create Release
     needs: [build]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 10
     environment:
       name: release

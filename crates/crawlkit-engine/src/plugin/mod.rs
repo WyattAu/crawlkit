@@ -743,6 +743,10 @@ impl Drop for EpochWatchdog {
 ///
 /// This enum provides a uniform interface for the plugin registry and
 /// runtime without requiring dynamic dispatch.
+///
+/// Non-exhaustive: the `wasi-preview2` feature adds a variant, and a host
+/// must never be able to exhaustively match this enum across feature sets.
+#[non_exhaustive]
 pub enum PluginInstance {
     /// Core WASM ABI plugin (legacy, default).
     Wasm(WasmPlugin),

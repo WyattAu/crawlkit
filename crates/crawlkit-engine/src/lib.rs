@@ -630,6 +630,7 @@ mod opt_duration_ms {
 /// assert!(err.to_string().contains("20"));
 /// ```
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum CrawlError {
     /// The URL could not be parsed.
     #[error("invalid URL: {0}")]
@@ -672,14 +673,28 @@ pub enum CrawlError {
     MaxRetriesExceeded(usize),
 }
 
+/// Whether a [`CrawlError::RequestFailed`] payload is worth retrying.
+///
+/// The `RequestFailed` payload type differs by feature (`reqwest::Error` in
+/// full builds, `String` in core builds), so the per-feature knowledge lives
+/// here instead of in a feature-gated match arm that would vanish under
+/// feature unification.
+#[cfg(feature = "full")]
+fn request_failure_is_retryable(e: &reqwest::Error) -> bool {
+    e.is_timeout() || e.is_connect()
+}
+
+/// Core builds carry a string error that is never retryable.
+#[cfg(not(feature = "full"))]
+fn request_failure_is_retryable(_: &str) -> bool {
+    false
+}
+
 #[cfg(feature = "loop-retry")]
 impl loop_retry::IsRetryable for CrawlError {
     fn is_retryable(&self) -> bool {
         match self {
-            #[cfg(feature = "full")]
-            Self::RequestFailed(e) => e.is_timeout() || e.is_connect(),
-            #[cfg(not(feature = "full"))]
-            Self::RequestFailed(_) => false,
+            Self::RequestFailed(e) => request_failure_is_retryable(e),
             Self::MaxRetriesExceeded(_) => false,
             _ => false,
         }

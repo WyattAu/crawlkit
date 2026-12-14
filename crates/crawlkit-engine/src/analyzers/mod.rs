@@ -447,12 +447,19 @@ pub struct AnalysisContext<'a> {
     /// Content-Type header value (e.g., "text/html; charset=utf-8").
     pub content_type: Option<&'a str>,
     /// Rendered page data from JS rendering (if available).
-    #[cfg(feature = "full")]
-    pub rendered: Option<&'a crate::playwright::RenderedPage>,
-    /// Core builds do not include a browser runtime.
-    #[cfg(not(feature = "full"))]
-    pub rendered: Option<&'a ()>,
+    pub rendered: Option<RenderedPageRef<'a>>,
 }
+
+/// The rendered-page reference carried by [`AnalysisContext`].
+///
+/// The field itself is unconditional so struct literals stay valid under
+/// feature unification; only the pointee is feature-selected.
+#[cfg(feature = "full")]
+pub type RenderedPageRef<'a> = &'a crate::playwright::RenderedPage;
+
+/// Core builds carry `()`: there is no browser runtime to render a page.
+#[cfg(not(feature = "full"))]
+pub type RenderedPageRef<'a> = &'a ();
 
 /// Whether a response should be audited as an HTML *document*.
 ///

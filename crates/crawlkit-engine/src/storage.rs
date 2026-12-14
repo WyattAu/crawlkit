@@ -12,7 +12,11 @@ use url::Url;
 ///
 /// Wraps SQLite database errors and URL parsing errors that can occur
 /// during crawl data persistence.
+///
+/// Non-exhaustive: the `postgres` feature adds variants, and a host must
+/// never be able to exhaustively match this enum across feature sets.
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum StorageError {
     /// SQLite database error.
     #[error("database error: {0}")]

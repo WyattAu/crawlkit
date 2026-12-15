@@ -3,8 +3,8 @@ import starlight from '@astrojs/starlight';
 import { peleRehype } from 'pele-rehype';
 
 export default defineConfig({
-  site: 'https://wyattau.github.io',
-  base: '/crawlkit',
+  site: 'https://crawlkit.wyattau.com',
+  base: '/',
   markdown: {
     rehypePlugins: [[peleRehype, { loader: true }]],
   },

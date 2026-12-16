@@ -151,6 +151,8 @@ jobs:
     needs: [build]
     runs-on: ubuntu-latest
     permissions:
+      attestations: write
+      id-token: write
       contents: write
     timeout-minutes: 10
     environment:
@@ -243,6 +245,15 @@ jobs:
       # run 34659641395 — 16 of 17 assets uploaded, then abort). Errors here
       # are tolerated: the verify step below is the real gate and re-uploads
       # anything missing from the local staging dirs.
+      - name: Attest artifact provenance (OMNI-CORE 11h/11j)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # estate canonical pin
+        with:
+          subject-path: |
+            artifacts/**/crawlkit-*
+            artifacts/checksums.txt
+            artifacts/checksums.txt.asc
+            artifacts/release-key.pub.asc
+            sbom/**
       - name: Create GitHub Release
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         continue-on-error: true

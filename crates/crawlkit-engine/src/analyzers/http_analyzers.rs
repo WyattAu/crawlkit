@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 use std::time::Duration;
 use url::Url;
 
@@ -480,7 +479,8 @@ impl Analyzer for RedirectChainAnalyzer {
         }
 
         // Detect loops
-        let mut seen_urls: HashSet<String> = HashSet::new();
+        let mut seen_urls: crate::analyzers::fast_hash::FastSet<String> =
+            crate::analyzers::fast_hash::FastSet::default();
         seen_urls.insert(hops[0].from.to_string());
         let mut has_loop = false;
         for hop in hops {

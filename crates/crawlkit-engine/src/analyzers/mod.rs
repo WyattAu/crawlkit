@@ -44,6 +44,8 @@ pub mod deep_security_header_analyzers;
 pub mod defect_family;
 /// DNS rebinding, Subresource Integrity, and CORS security analyzers.
 pub mod dns_sri_cors_analyzers;
+/// Fast non-cryptographic map hashing for per-page analyzer scratch.
+pub(crate) mod fast_hash;
 /// Focus-management accessibility analyzers.
 pub mod focus_management_analyzers;
 /// Font-size and line-height accessibility analyzers.

@@ -2392,7 +2392,8 @@ impl Analyzer for HreflangReciprocalDeepValidator {
                 .iter()
                 .map(|h| h.lang.as_str())
                 .collect();
-            let unique: std::collections::HashSet<&str> = langs.iter().copied().collect();
+            let unique: crate::analyzers::fast_hash::FastSet<&str> =
+                langs.iter().copied().collect();
             if unique.len() < langs.len() {
                 findings.push(Finding {
                     severity: Severity::Warning,
@@ -2789,7 +2790,8 @@ impl Analyzer for InternalLinksDiversityValidator {
             .filter(|t| !t.is_empty())
             .collect();
         if internal.len() > 5 {
-            let unique_texts: std::collections::HashSet<&str> = internal.iter().copied().collect();
+            let unique_texts: crate::analyzers::fast_hash::FastSet<&str> =
+                internal.iter().copied().collect();
             if unique_texts.len() < internal.len() / 2 {
                 findings.push(Finding {
                     severity: Severity::Info,
@@ -3392,8 +3394,8 @@ impl Analyzer for HreflangReciprocalDeepDeepValidator {
         if ctx.page.meta.hreflang.is_empty() {
             return findings;
         }
-        let mut lang_counts: std::collections::HashMap<String, usize> =
-            std::collections::HashMap::new();
+        let mut lang_counts: crate::analyzers::fast_hash::FastMap<String, usize> =
+            crate::analyzers::fast_hash::FastMap::default();
         for h in &ctx.page.meta.hreflang {
             *lang_counts.entry(h.lang.clone()).or_insert(0) += 1;
         }
@@ -3594,9 +3596,9 @@ impl Analyzer for InternalLinksDiversityDeepValidator {
         if internal.len() < 3 {
             return findings;
         }
-        let unique_targets: std::collections::HashSet<&str> =
+        let unique_targets: crate::analyzers::fast_hash::FastSet<&str> =
             internal.iter().map(|l| l.href.as_str()).collect();
-        let unique_texts: std::collections::HashSet<&str> =
+        let unique_texts: crate::analyzers::fast_hash::FastSet<&str> =
             internal.iter().map(|l| l.text.trim()).collect();
         if !unique_targets.is_empty() {
             let diversity_ratio = unique_targets.len() as f64 / internal.len() as f64;
@@ -3673,7 +3675,7 @@ impl Analyzer for InternalLinksDepthDeepValidator {
             let base = url::Url::parse(url).ok();
             if let Some(base) = base {
                 let base_host = base.host_str().unwrap_or("");
-                let depth_counts: std::collections::HashMap<usize, usize> = internal
+                let depth_counts: crate::analyzers::fast_hash::FastMap<usize, usize> = internal
                     .iter()
                     .filter_map(|href| {
                         url::Url::parse(href).ok().and_then(|u| {
@@ -3690,10 +3692,13 @@ impl Analyzer for InternalLinksDepthDeepValidator {
                             }
                         })
                     })
-                    .fold(std::collections::HashMap::new(), |mut acc, d| {
-                        *acc.entry(d).or_insert(0) += 1;
-                        acc
-                    });
+                    .fold(
+                        crate::analyzers::fast_hash::FastMap::default(),
+                        |mut acc, d| {
+                            *acc.entry(d).or_insert(0) += 1;
+                            acc
+                        },
+                    );
                 let deep_pages: usize = depth_counts
                     .iter()
                     .filter(|(&d, _)| d > 4)
@@ -4332,7 +4337,8 @@ impl Analyzer for InternalLinksDiversityDeepDeepValidator {
             .map(|l| l.href.as_str())
             .collect();
         if internal.len() > 5 {
-            let unique: std::collections::HashSet<&str> = internal.iter().copied().collect();
+            let unique: crate::analyzers::fast_hash::FastSet<&str> =
+                internal.iter().copied().collect();
             let ratio = unique.len() as f64 / internal.len() as f64;
             if ratio < 0.5 {
                 findings.push(Finding {

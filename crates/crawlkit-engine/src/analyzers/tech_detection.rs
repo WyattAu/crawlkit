@@ -32,8 +32,6 @@
 //! matching `wp-content` *and* the generator meta *and* a `wp-` cookie yields
 //! one finding, and the strongest evidence in table order.
 
-use std::collections::HashSet;
-
 use crate::analyzers::is_auditable_as_document;
 use crate::analyzers::Analyzer;
 use crate::types::{IssueCategory, Severity};
@@ -526,7 +524,8 @@ impl Analyzer for TechDetectionAnalyzer {
         let html_auditable = is_auditable_as_document(ctx.content_type);
 
         let mut findings = Vec::new();
-        let mut detected: HashSet<&'static str> = HashSet::new();
+        let mut detected: crate::analyzers::fast_hash::FastSet<&'static str> =
+            crate::analyzers::fast_hash::FastSet::default();
         for signature in TECH_SIGNATURES {
             if detected.contains(&signature.name) {
                 // A stronger rule earlier in the table already reported it.

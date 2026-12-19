@@ -30,7 +30,7 @@
 //! listing every code that reported the same problem, so a user filtering on a
 //! specific code still finds the issue, and the audit trail stays complete.
 
-use std::collections::HashMap;
+use super::fast_hash::FastMap;
 
 use crate::types::{Finding, Severity};
 
@@ -175,7 +175,7 @@ impl<'a> Scratch<'a> {
 }
 
 /// Intern one key string, returning its stable id.
-fn intern<'a>(ids: &mut HashMap<KeyStr<'a>, u32>, scratch: &mut Scratch<'a>, text: &str) -> u32 {
+fn intern<'a>(ids: &mut FastMap<KeyStr<'a>, u32>, scratch: &mut Scratch<'a>, text: &str) -> u32 {
     match ids.get(text) {
         Some(&id) => id,
         None => {
@@ -187,7 +187,7 @@ fn intern<'a>(ids: &mut HashMap<KeyStr<'a>, u32>, scratch: &mut Scratch<'a>, tex
 }
 
 /// Codes retained behind a collapsed finding, for auditability.
-type AliasMap = HashMap<KeyId, Vec<String>>;
+type AliasMap = FastMap<KeyId, Vec<String>>;
 
 /// Collapse duplicate findings on a single page.
 ///
@@ -245,8 +245,8 @@ fn collapse_in(findings: Vec<Finding>, scratch: &mut Scratch<'_>) -> Vec<Finding
     // (code, url) makes the whole function independent of arrival order. The
     // per-family order matches what `analyze`'s pre-sort used to feed in, so
     // the surviving members are byte-identical to the sorted-input behavior.
-    let mut url_ids: HashMap<KeyStr<'_>, u32> = HashMap::new();
-    let mut family_ids: HashMap<KeyStr<'_>, u32> = HashMap::new();
+    let mut url_ids: FastMap<KeyStr<'_>, u32> = FastMap::default();
+    let mut family_ids: FastMap<KeyStr<'_>, u32> = FastMap::default();
     let mut finding_keys: Vec<KeyId> = Vec::with_capacity(findings.len());
     for f in &findings {
         let url_id = intern(&mut url_ids, scratch, &f.url);
@@ -260,7 +260,7 @@ fn collapse_in(findings: Vec<Finding>, scratch: &mut Scratch<'_>) -> Vec<Finding
         finding_keys.push((url_id, family_id));
     }
 
-    let mut families: HashMap<KeyId, Vec<Finding>> = HashMap::new();
+    let mut families: FastMap<KeyId, Vec<Finding>> = FastMap::default();
     let mut family_order: Vec<KeyId> = Vec::new();
     for (f, key) in findings.into_iter().zip(finding_keys) {
         if !families.contains_key(&key) {
@@ -269,7 +269,7 @@ fn collapse_in(findings: Vec<Finding>, scratch: &mut Scratch<'_>) -> Vec<Finding
         families.entry(key).or_default().push(f);
     }
 
-    let mut aliases: AliasMap = HashMap::new();
+    let mut aliases: AliasMap = FastMap::default();
     let mut out: Vec<(KeyId, Finding)> = Vec::with_capacity(family_order.len());
 
     for key in family_order {

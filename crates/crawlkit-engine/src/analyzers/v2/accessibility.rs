@@ -781,8 +781,8 @@ impl Analyzer for FormLabelAssociationAnalyzerV2 {
             // below unreachable (the duplicate-ID check could never
             // fire). See tests/test_generation_dedup.rs
             // `form_label_v2_and_deep_defects_are_namespaced`.
-            let mut counts: std::collections::HashMap<&str, usize> =
-                std::collections::HashMap::new();
+            let mut counts: crate::analyzers::fast_hash::FastMap<&str, usize> =
+                crate::analyzers::fast_hash::FastMap::default();
             for id in form.inputs.iter().filter_map(|i| i.id.as_deref()) {
                 *counts.entry(id).or_insert(0) += 1;
             }
@@ -1672,8 +1672,8 @@ impl Analyzer for LinkTextDuplicateValidator {
             .map(|l| l.text.trim())
             .collect();
         if texts.len() > 5 {
-            let mut counts: std::collections::HashMap<&str, usize> =
-                std::collections::HashMap::new();
+            let mut counts: crate::analyzers::fast_hash::FastMap<&str, usize> =
+                crate::analyzers::fast_hash::FastMap::default();
             for t in &texts {
                 *counts.entry(t).or_insert(0) += 1;
             }

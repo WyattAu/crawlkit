@@ -48,8 +48,8 @@ impl Analyzer for DuplicateContentDetectorV2 {
                 .collect::<String>()
                 .to_lowercase();
             let chunk_size = 200;
-            let mut seen: std::collections::HashMap<String, usize> =
-                std::collections::HashMap::new();
+            let mut seen: crate::analyzers::fast_hash::FastMap<String, usize> =
+                crate::analyzers::fast_hash::FastMap::default();
             // Build char-boundary byte offsets to avoid slicing multi-byte UTF-8 chars.
             let char_offsets: Vec<usize> = std::iter::once(0)
                 .chain(normalized.char_indices().map(|(i, _)| i))

@@ -13,7 +13,6 @@
     clippy::manual_pattern_char_comparison,
     clippy::manual_contains
 )]
-use std::collections::HashSet;
 
 use crate::types::{IssueCategory, Severity};
 
@@ -84,7 +83,7 @@ impl Analyzer for PreloadHintAnalyzer {
             body.contains("rel=\"dns-prefetch\"") || body.contains("rel='dns-prefetch'");
 
         // Count external origins (same as CriticalResourceAnalyzer logic)
-        let origins: HashSet<String> = ctx
+        let origins: crate::analyzers::fast_hash::FastSet<String> = ctx
             .page
             .scripts
             .iter()
@@ -599,7 +598,8 @@ impl Analyzer for ConnectionAnalyzer {
         let url = &ctx.page.url;
 
         // Collect unique origins from all external resources
-        let mut origins: HashSet<String> = HashSet::new();
+        let mut origins: crate::analyzers::fast_hash::FastSet<String> =
+            crate::analyzers::fast_hash::FastSet::default();
 
         for s in &ctx.page.scripts {
             if let Some(src) = &s.src {
@@ -1713,8 +1713,10 @@ impl CriticalResourceAnalyzer {
         }
     }
 
-    fn collect_external_origins(ctx: &AnalysisContext) -> HashSet<String> {
-        let mut origins = HashSet::new();
+    fn collect_external_origins(
+        ctx: &AnalysisContext,
+    ) -> crate::analyzers::fast_hash::FastSet<String> {
+        let mut origins = crate::analyzers::fast_hash::FastSet::default();
         for s in &ctx.page.scripts {
             if let Some(src) = &s.src {
                 if let Ok(parsed) = url::Url::parse(src) {
@@ -1848,7 +1850,8 @@ impl Analyzer for ImageAspectRatioValidator {
 
         // The same image legitimately appears more than once per page (header
         // and footer logo). Report each distinct source once.
-        let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
+        let mut seen: crate::analyzers::fast_hash::FastSet<&str> =
+            crate::analyzers::fast_hash::FastSet::default();
 
         for img in &ctx.page.images {
             let (Some(w), Some(h)) = (img.width, img.height) else {

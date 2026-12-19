@@ -235,7 +235,8 @@ impl Analyzer for HreflangValidator {
         }
 
         // Collect all languages and their URLs
-        let mut lang_to_urls: HashMap<String, Vec<String>> = HashMap::new();
+        let mut lang_to_urls: crate::analyzers::fast_hash::FastMap<String, Vec<String>> =
+            crate::analyzers::fast_hash::FastMap::default();
         for tag in hreflang_tags {
             lang_to_urls
                 .entry(tag.lang.clone())

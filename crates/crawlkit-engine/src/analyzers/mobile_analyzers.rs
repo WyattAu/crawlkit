@@ -3,7 +3,7 @@
 //! Extracted from `security_analyzers.rs` as a Phase 2 SRP step. The public
 //! analyzer name and behavior are preserved through re-exports in `mod.rs`.
 
-use std::collections::HashMap;
+use crate::analyzers::fast_hash::FastMap;
 
 use crate::types::{IssueCategory, Severity};
 
@@ -18,8 +18,8 @@ impl MobileFriendlinessChecker {
     }
 
     /// Parse viewport meta content into a map of directives.
-    pub(crate) fn parse_viewport(viewport: &str) -> HashMap<String, String> {
-        let mut map = HashMap::new();
+    pub(crate) fn parse_viewport(viewport: &str) -> FastMap<String, String> {
+        let mut map = FastMap::default();
         for part in viewport.split(',') {
             let part = part.trim();
             if let Some((key, value)) = part.split_once('=') {

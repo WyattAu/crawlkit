@@ -60,8 +60,8 @@ impl Analyzer for AriaLandmarksAnalyzer {
 
         let landmark_count = ctx.page.landmarks.len();
         if landmark_count > 0 {
-            let mut landmark_types: std::collections::HashMap<String, usize> =
-                std::collections::HashMap::new();
+            let mut landmark_types: crate::analyzers::fast_hash::FastMap<String, usize> =
+                crate::analyzers::fast_hash::FastMap::default();
             for lm in &ctx.page.landmarks {
                 *landmark_types.entry(lm.clone()).or_default() += 1;
             }

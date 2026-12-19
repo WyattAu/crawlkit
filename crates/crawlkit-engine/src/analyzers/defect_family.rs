@@ -1007,13 +1007,14 @@ pub const CANONICAL_TITLES: &[(&str, &[&str])] = &[
 ///
 /// Canonicalizing instead means a family and a dynamically-titled sibling
 /// converge on the same string, so the two schemes cannot disagree.
-fn canonical_table() -> &'static std::collections::HashMap<&'static str, &'static str> {
+fn canonical_table() -> &'static crate::analyzers::fast_hash::FastMap<&'static str, &'static str> {
     use std::sync::OnceLock;
-    static TABLE: OnceLock<std::collections::HashMap<&'static str, &'static str>> = OnceLock::new();
+    static TABLE: OnceLock<crate::analyzers::fast_hash::FastMap<&'static str, &'static str>> =
+        OnceLock::new();
     TABLE.get_or_init(|| {
         // Family members are canonicalized onto the family's most representative
         // title. `CANONICAL_TITLES` records the literal each family speaks in.
-        let mut map = std::collections::HashMap::new();
+        let mut map = crate::analyzers::fast_hash::FastMap::default();
         for (title, codes) in CANONICAL_TITLES {
             for code in *codes {
                 assert!(

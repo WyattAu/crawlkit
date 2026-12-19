@@ -99,27 +99,95 @@ pub fn defect_signature(title: &str) -> String {
     cleaned
 }
 
-/// Identity of a defect: the page and a defect key.
+/// Identity of a defect, interned: `(url id, family id)`.
 ///
-/// The key comes from [`defect_family::defect_key`], which resolves curated
-/// code families ("Missing main landmark" / "Missing main landmark region" /
-/// "Page missing main landmark" are one defect) and otherwise falls back to the
-/// normalized title. `category` is deliberately **not** part of the key:
-/// "Multiple H1 headings" arrives as `accessibility` (A11Y004), `content`
-/// (CDEPTH003) and `seo` (HEAD003), and the category is metadata about a defect
-/// rather than part of its identity.
-type Key = (String, String);
+/// The key text comes from [`defect_family::defect_key`]'s inputs, the page
+/// URL and the family-or-title key, interned once into the page's scratch
+/// region. `category` is deliberately **not** part of the key: "Multiple H1
+/// headings" arrives as `accessibility` (A11Y004), `content` (CDEPTH003) and
+/// `seo` (HEAD003), and the category is metadata about a defect rather than
+/// part of its identity.
+type KeyId = (u32, u32);
 
-/// Defect identity for one finding: the page plus its family-or-title key.
-fn defect_key_of(f: &Finding) -> Key {
-    (
-        f.url.clone(),
-        crate::analyzers::defect_family::defect_key(&f.code, &defect_signature(&f.title)),
-    )
+/// Hard cap on the page-lifetime key region. The region is one `ds-arena`
+/// allocation sized to the page's findings and committed on demand; the cap
+/// only decides when the explicit heap spill takes over (AR-15).
+const DEDUPE_REGION_BUDGET: usize = 1 << 20;
+
+/// Key text living in the page's scratch region, or on the heap when the
+/// region is exhausted (the explicit spill path, never silent).
+enum KeyStr<'a> {
+    Region(&'a str),
+    Spilled(Box<str>),
+}
+
+impl KeyStr<'_> {
+    fn as_str(&self) -> &str {
+        match self {
+            Self::Region(s) => s,
+            Self::Spilled(s) => s,
+        }
+    }
+}
+
+impl std::hash::Hash for KeyStr<'_> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.as_str().hash(state);
+    }
+}
+
+impl PartialEq for KeyStr<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_str() == other.as_str()
+    }
+}
+
+impl Eq for KeyStr<'_> {}
+
+impl std::borrow::Borrow<str> for KeyStr<'_> {
+    fn borrow(&self) -> &str {
+        self.as_str()
+    }
+}
+
+/// Hands out disjoint `&'a str` slices of one region allocation via
+/// `split_at_mut`, so earlier slices stay valid while later ones are written
+/// (no arena reborrow conflict).
+struct Scratch<'a> {
+    region: &'a mut [u8],
+}
+
+impl<'a> Scratch<'a> {
+    /// Copy `s` into the region; spill to the heap when it does not fit.
+    fn put(&mut self, s: &str) -> KeyStr<'a> {
+        if self.region.len() >= s.len() {
+            let region = std::mem::take(&mut self.region);
+            let (head, tail) = region.split_at_mut(s.len());
+            self.region = tail;
+            head.copy_from_slice(s.as_bytes());
+            // The bytes are a copy of a `&str`, so they are valid UTF-8.
+            if let Ok(text) = std::str::from_utf8(head) {
+                return KeyStr::Region(text);
+            }
+        }
+        KeyStr::Spilled(s.into())
+    }
+}
+
+/// Intern one key string, returning its stable id.
+fn intern<'a>(ids: &mut HashMap<KeyStr<'a>, u32>, scratch: &mut Scratch<'a>, text: &str) -> u32 {
+    match ids.get(text) {
+        Some(&id) => id,
+        None => {
+            let id = ids.len() as u32;
+            ids.insert(scratch.put(text), id);
+            id
+        }
+    }
 }
 
 /// Codes retained behind a collapsed finding, for auditability.
-type AliasMap = HashMap<Key, Vec<String>>;
+type AliasMap = HashMap<KeyId, Vec<String>>;
 
 /// Collapse duplicate findings on a single page.
 ///
@@ -132,7 +200,26 @@ pub fn collapse_duplicates(findings: Vec<Finding>) -> Vec<Finding> {
     if findings.len() < 2 {
         return findings;
     }
+    // Page-lifetime scratch: every key string lives once in one region
+    // allocation instead of one `String` per finding and per clone of a key.
+    // The region is sized to the page; an over-budget page spills to one
+    // heap buffer rather than growing without bound.
+    let capacity = findings
+        .iter()
+        .map(|f| f.url.len() + f.title.len().saturating_mul(2) + 32)
+        .sum::<usize>()
+        .max(1);
+    let mut arena = ds_arena::Arena::new(DEDUPE_REGION_BUDGET);
+    match arena.alloc(capacity, 8) {
+        Some(region) => collapse_in(findings, &mut Scratch { region }),
+        None => {
+            let mut heap = vec![0u8; capacity];
+            collapse_in(findings, &mut Scratch { region: &mut heap })
+        }
+    }
+}
 
+fn collapse_in(findings: Vec<Finding>, scratch: &mut Scratch<'_>) -> Vec<Finding> {
     // The most severe member represents the family, and *it* is what survives —
     // code, title, description and severity all come from one finding.
     //
@@ -158,18 +245,32 @@ pub fn collapse_duplicates(findings: Vec<Finding>) -> Vec<Finding> {
     // (code, url) makes the whole function independent of arrival order. The
     // per-family order matches what `analyze`'s pre-sort used to feed in, so
     // the surviving members are byte-identical to the sorted-input behavior.
-    let mut families: HashMap<Key, Vec<Finding>> = HashMap::new();
-    let mut family_order: Vec<Key> = Vec::new();
-    for f in findings {
-        let key = defect_key_of(&f);
+    let mut url_ids: HashMap<KeyStr<'_>, u32> = HashMap::new();
+    let mut family_ids: HashMap<KeyStr<'_>, u32> = HashMap::new();
+    let mut finding_keys: Vec<KeyId> = Vec::with_capacity(findings.len());
+    for f in &findings {
+        let url_id = intern(&mut url_ids, scratch, &f.url);
+        let family_id = match crate::analyzers::defect_family::canonical_title(&f.code) {
+            Some(canonical) => intern(&mut family_ids, scratch, canonical),
+            None => {
+                let signature = defect_signature(&f.title);
+                intern(&mut family_ids, scratch, signature.as_str())
+            }
+        };
+        finding_keys.push((url_id, family_id));
+    }
+
+    let mut families: HashMap<KeyId, Vec<Finding>> = HashMap::new();
+    let mut family_order: Vec<KeyId> = Vec::new();
+    for (f, key) in findings.into_iter().zip(finding_keys) {
         if !families.contains_key(&key) {
-            family_order.push(key.clone());
+            family_order.push(key);
         }
         families.entry(key).or_default().push(f);
     }
 
     let mut aliases: AliasMap = HashMap::new();
-    let mut out: Vec<Finding> = Vec::with_capacity(family_order.len());
+    let mut out: Vec<(KeyId, Finding)> = Vec::with_capacity(family_order.len());
 
     for key in family_order {
         let Some(slot) = families.get_mut(&key) else {
@@ -201,8 +302,8 @@ pub fn collapse_duplicates(findings: Vec<Finding>) -> Vec<Finding> {
         }
 
         aliases.insert(key, family_codes);
-        out.push(rep);
-        out.extend(same_code_tail);
+        out.push((key, rep));
+        out.extend(same_code_tail.into_iter().map(|f| (key, f)));
     }
 
     for codes in aliases.values_mut() {
@@ -211,8 +312,8 @@ pub fn collapse_duplicates(findings: Vec<Finding>) -> Vec<Finding> {
     }
     aliases.retain(|_, codes| codes.len() > 1);
 
-    for f in &mut out {
-        let key = defect_key_of(f);
+    let mut collapsed: Vec<Finding> = Vec::with_capacity(out.len());
+    for (key, mut f) in out {
         if let Some(codes) = aliases.get(&key) {
             let others: Vec<&str> = codes
                 .iter()
@@ -227,9 +328,10 @@ pub fn collapse_duplicates(findings: Vec<Finding>) -> Vec<Finding> {
                 );
             }
         }
+        collapsed.push(f);
     }
 
-    out
+    collapsed
 }
 
 #[cfg(test)]

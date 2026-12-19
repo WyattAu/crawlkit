@@ -20,9 +20,14 @@ name = "crawlkit_benchmarks"
 harness = false
 required-features = ["full"]
 
+
 [[example]]
 name = "throughput_bench"
 path = "examples/throughput_bench.rs"
+required-features = ["full"]
+
+[[test]]
+name = "alloc_probe"
 required-features = ["full"]
 
 [[test]]
@@ -126,6 +131,9 @@ scraper.workspace = true
 ego-tree.workspace = true
 url.workspace = true
 regex = "1"
+# Page-lifetime scratch arena for the analyzer pipeline (ARENA-STANDARD AR-9).
+# L0 estate crate; exact pin per repo style (estate crates pin exactly).
+ds-arena = "=0.2.0"
 chrono.workspace = true
 thiserror.workspace = true
 

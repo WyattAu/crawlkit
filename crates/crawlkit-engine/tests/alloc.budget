@@ -1,0 +1,10 @@
+# Allocation budget for one page's analyzer pass (ARENA-STANDARD AR-12/MS-4).
+# Format: name max_allocs=<n> max_live_bytes=<n>.
+#
+# Measured 2026-12-19 by tests/alloc_probe.rs: 5 KB fixture page, full
+# registry (797 analyzers), RAYON_NUM_THREADS=1 so the total is deterministic.
+# Per-page arena landed 2026-12-19 (ds-arena region for dedupe key text):
+#   max_allocs      4081 -> 3219
+#   max_live_bytes  470419 -> 475124 (the region trades many small mallocs for
+#                   one committed buffer; peak live is 1% higher by design)
+crawlkit-page-analyze max_allocs=3219 max_live_bytes=475124

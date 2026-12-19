@@ -1027,14 +1027,23 @@ fn canonical_table() -> &'static std::collections::HashMap<&'static str, &'stati
     })
 }
 
+/// The curated family title for a code, when the code belongs to a family.
+///
+/// The same resolution [`defect_key`] applies, exposed so callers that intern
+/// keys can avoid materializing the title as a `String` first.
+#[must_use]
+pub fn canonical_title(code: &str) -> Option<&'static str> {
+    canonical_table().get(code).copied()
+}
+
 /// Stable identity for a finding's defect.
 ///
 /// Unlisted codes key on their own normalized title, so exact-title siblings
 /// merge automatically and no maintenance is needed for them.
 #[must_use]
 pub fn defect_key(code: &str, normalized_title: &str) -> String {
-    match canonical_table().get(code) {
-        Some(canonical) => (*canonical).to_string(),
+    match canonical_title(code) {
+        Some(canonical) => canonical.to_string(),
         None => normalized_title.to_string(),
     }
 }

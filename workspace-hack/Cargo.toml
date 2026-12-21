@@ -18,7 +18,7 @@ license = "Apache-2.0"
 ### BEGIN HAKARI SECTION
 [dependencies]
 anyhow = { version = "1" }
-base64 = { version = "0.22" }
+base64 = { version = "0.23" }
 bumpalo = { version = "3", features = ["allocator-api2"] }
 byteorder = { version = "1" }
 chrono = { version = "0.4", features = ["serde"] }
@@ -103,7 +103,7 @@ zeroize = { version = "1", features = ["derive"] }
 
 [build-dependencies]
 anyhow = { version = "1" }
-base64 = { version = "0.22" }
+base64 = { version = "0.23" }
 bumpalo = { version = "3", features = ["allocator-api2"] }
 byteorder = { version = "1" }
 cc = { version = "1", default-features = false, features = ["parallel"] }

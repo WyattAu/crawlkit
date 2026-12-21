@@ -41,7 +41,7 @@ url.workspace = true
 thiserror.workspace = true
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 rand = "0.8"
-base64 = "0.22"
+base64 = "0.23"
 algo-stream.workspace = true
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 [features]

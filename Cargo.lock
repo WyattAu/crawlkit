@@ -1192,7 +1192,7 @@ dependencies = [
  "argon2",
  "async-trait",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "chrono",
  "crawlkit-engine",
  "cryptkit",
@@ -1353,7 +1353,7 @@ dependencies = [
  "algo-stream",
  "async-trait",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "chrono",
  "crawlkit-engine",
  "crawlkit-types",
@@ -7358,7 +7358,7 @@ name = "workspace-hack"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bumpalo",
  "byteorder",
  "cc",

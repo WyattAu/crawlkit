@@ -282,6 +282,10 @@ criteria = "safe-to-run"
 version = "3.20.3"
 criteria = "safe-to-deploy"
 
+[[exemptions.bytemuck]]
+version = "1.25.2"
+criteria = "safe-to-deploy"
+
 [[exemptions.byteorder]]
 version = "1.5.0"
 criteria = "safe-to-deploy"
@@ -590,10 +594,6 @@ criteria = "safe-to-deploy"
 version = "0.8.0"
 criteria = "safe-to-deploy"
 
-[[exemptions.ds-arena]]
-version = "0.2.0"
-criteria = "safe-to-deploy"
-
 [[exemptions.der]]
 version = "0.7.10"
 criteria = "safe-to-deploy"
@@ -660,6 +660,10 @@ criteria = "safe-to-deploy"
 
 [[exemptions.dotenvy]]
 version = "0.15.7"
+criteria = "safe-to-deploy"
+
+[[exemptions.ds-arena]]
+version = "0.2.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.dtoa]]
@@ -732,6 +736,10 @@ criteria = "safe-to-deploy"
 
 [[exemptions.etcetera]]
 version = "0.11.0"
+criteria = "safe-to-deploy"
+
+[[exemptions.eval-kit]]
+version = "0.1.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.event-listener]]
@@ -890,12 +898,12 @@ criteria = "safe-to-deploy"
 version = "0.4.19"
 criteria = "safe-to-deploy"
 
-[[exemptions.hash-fast]]
-version = "0.1.0"
-criteria = "safe-to-deploy"
-
 [[exemptions.half]]
 version = "2.7.1"
+criteria = "safe-to-deploy"
+
+[[exemptions.hash-fast]]
+version = "0.1.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.hashbrown]]

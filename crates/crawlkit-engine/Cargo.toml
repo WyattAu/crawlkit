@@ -109,6 +109,7 @@ profiling = ["dhat"]
 observability = ["opentelemetry", "opentelemetry-otlp", "opentelemetry_sdk"]
 
 [dependencies]
+eval-kit.workspace = true
 # Always available
 crawlkit-types = { version = "6.0.0-alpha.6", path = "../crawlkit-types" }
 # Consolidated estate rate limiter: crawlkit's limiter is a thin scheduler

@@ -192,6 +192,7 @@ pub mod enterprise;
 /// Configurable column selection and formatting for CSV export,
 /// with streaming support for large datasets.
 #[cfg(feature = "full")]
+pub mod eval_edge;
 pub mod export;
 /// Feature flag system for toggling capabilities at runtime.
 ///

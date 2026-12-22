@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "crawlkit verdict set",
+  "description": "Estate.data v1 envelope holding one crawl's analyzer verdicts: per-page pass/fail with finding codes as the fix line, plus the deterministic permille summary. Kind: crawlkit.verdicts.v1.",
+  "type": "object",
+  "required": ["fmt", "ver", "kind", "updated_at", "data"],
+  "properties": {
+    "fmt": { "const": "estate.data" },
+    "ver": { "const": 1 },
+    "kind": { "const": "crawlkit.verdicts.v1" },
+    "updated_at": { "type": "string", "minLength": 1 },
+    "data": {
+      "type": "object",
+      "required": ["summary", "verdicts"],
+      "properties": {
+        "summary": {
+          "type": "object",
+          "required": ["cases", "passed", "pass_rate_permille"],
+          "properties": {
+            "cases": { "type": "integer", "minimum": 0 },
+            "passed": { "type": "integer", "minimum": 0 },
+            "pass_rate_permille": { "type": "integer", "minimum": 0, "maximum": 1000 }
+          }
+        },
+        "verdicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["case_id", "passed", "notes"],
+            "properties": {
+              "case_id": { "type": "string", "minLength": 1 },
+              "passed": { "type": "boolean" },
+              "notes": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

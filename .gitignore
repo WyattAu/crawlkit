@@ -39,6 +39,7 @@ Thumbs.db
 # Published findings JSON schema — required by the CLI schema-conformance
 # tests and listed as evidence in docs/capabilities.toml
 !docs/schema/findings.schema.json
+!docs/schema/verdicts.schema.json
 
 # SQLite databases
 *.db

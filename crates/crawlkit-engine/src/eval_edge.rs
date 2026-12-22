@@ -143,3 +143,79 @@ mod tests {
         assert!(page_verdicts[1].notes.contains("fix it"));
     }
 }
+
+/// Render the crawl verdict set as an estate.data v1 envelope
+/// (`crawlkit.verdicts.v1`), deterministic given the same inputs.
+/// `updated_at` is caller-supplied (the daemon/report owns the clock).
+#[must_use]
+pub fn envelope_json(
+    crawled_urls: &[String],
+    findings: &[crawlkit_types::Finding],
+    updated_at: &str,
+) -> String {
+    let verdicts = verdicts(crawled_urls, findings);
+    let summary = ek::summarize(&verdicts);
+    let cases: Vec<serde_json::Value> = verdicts
+        .iter()
+        .map(|v| {
+            serde_json::json!({
+                "case_id": v.case_id,
+                "passed": v.passed,
+                "notes": v.notes,
+            })
+        })
+        .collect();
+    let envelope = serde_json::json!({
+        "fmt": "estate.data",
+        "ver": 1,
+        "kind": VERDICTS_KIND,
+        "updated_at": updated_at,
+        "data": {
+            "summary": {
+                "cases": summary.cases,
+                "passed": summary.passed,
+                "pass_rate_permille": summary.pass_rate_permille,
+            },
+            "verdicts": cases,
+        }
+    });
+    envelope.to_string()
+}
+
+/// The envelope kind for crawl verdict sets.
+pub const VERDICTS_KIND: &str = "crawlkit.verdicts.v1";
+
+#[cfg(test)]
+mod envelope_tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use super::*;
+    use crawlkit_types::{IssueCategory, Severity};
+
+    fn finding(code: &str, url: &str) -> crawlkit_types::Finding {
+        crawlkit_types::Finding {
+            severity: Severity::Error,
+            category: IssueCategory::Seo,
+            code: code.into(),
+            title: "issue".into(),
+            description: String::new(),
+            url: url.into(),
+            recommendation: "fix it".into(),
+        }
+    }
+
+    /// The envelope parses as JSON with the estate.data shape and the
+    /// crawlkit verdict kind.
+    #[test]
+    fn envelope_is_estate_data_and_parses() {
+        let urls = vec!["https://a.example/".to_string()];
+        let findings = [finding("SEC001", "https://a.example/")];
+        let envelope = envelope_json(&urls, &findings, "2026-12-22T00:00:00Z");
+        let parsed: serde_json::Value = serde_json::from_str(&envelope).expect("valid JSON");
+        assert_eq!(parsed["fmt"], "estate.data");
+        assert_eq!(parsed["ver"], 1);
+        assert_eq!(parsed["kind"], "crawlkit.verdicts.v1");
+        assert_eq!(parsed["data"]["summary"]["cases"], 1);
+        assert_eq!(parsed["data"]["verdicts"][0]["passed"], false);
+    }
+}

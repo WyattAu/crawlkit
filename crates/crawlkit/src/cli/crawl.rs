@@ -572,6 +572,23 @@ fn write_output(
                 findings_json.len(),
                 post_findings_path.display()
             );
+
+            // The eval-kit verdict set rides beside the findings: one
+            // verdict per findings URL, gated, as an estate.data
+            // envelope (docs/schema/verdicts.schema.json).
+            let crawled: Vec<String> = result
+                .cross_page_findings
+                .iter()
+                .map(|f| f.url.clone())
+                .collect();
+            let verdicts_envelope = crawlkit_engine::eval_edge::envelope_json(
+                &crawled,
+                &result.cross_page_findings,
+                &chrono::Utc::now().to_rfc3339(),
+            );
+            let verdicts_path = output_dir.join("verdicts.json");
+            std::fs::write(&verdicts_path, verdicts_envelope + "\n")?;
+            tracing::info!("Wrote verdict envelope to {}", verdicts_path.display());
         }
 
         // Measurements are excluded from `crawl-results.json`, the console

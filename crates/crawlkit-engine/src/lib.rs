@@ -301,6 +301,9 @@ pub mod plugin;
 pub mod plugin_index;
 #[cfg(feature = "full")]
 pub mod plugin_runtime;
+/// Run traces (track D): estate.data envelopes recording a run's
+/// persistence stages — the completion artifact for loop detection.
+pub mod run_trace;
 
 #[cfg(all(feature = "full", feature = "wasi-preview2"))]
 pub use plugin::WasiPlugin;

@@ -13,6 +13,7 @@ use super::CrawlParams;
 
 /// Execute a crawl with the given parameters.
 pub async fn run(params: &CrawlParams) -> Result<()> {
+    let run_started = std::time::Instant::now();
     let max_pages = params.max_pages.unwrap_or(100);
     let concurrency = params.concurrency.unwrap_or(8);
 
@@ -255,7 +256,7 @@ pub async fn run(params: &CrawlParams) -> Result<()> {
     // defect/measurement split, and post-crawl persistence has not run until
     // this call returns. Reporting `result.issues_found` here instead would
     // undercount by exactly the cross-page findings just persisted.
-    let (defects, measurements) = write_output(&engine, &result, params, &output_dir)?;
+    let (defects, measurements) = write_output(&engine, &result, params, &output_dir, run_started)?;
 
     pb.finish_with_message(format!(
         "Crawl complete: {} pages crawled, {} stored, {} issues, {} measurements, {} external skipped, {} blocked by robots.txt, {} duplicate content, {} unchanged, {} modified, {} new",
@@ -381,7 +382,12 @@ fn write_output(
     result: &crawlkit_engine::crawl_engine::CrawlOutput,
     params: &CrawlParams,
     output_dir: &std::path::Path,
+    run_started: std::time::Instant,
 ) -> Result<(usize, usize)> {
+    let mut trace_stages: Vec<(String, chrono::DateTime<chrono::Utc>)> = Vec::new();
+    // The crawl stage closed when the engine returned; everything below
+    // is persistence, timed from run start.
+    trace_stages.push(("crawl".into(), chrono::Utc::now()));
     let mut split = (0, 0);
     if params.format == "json" || params.format == "all" {
         // `crawl-results.json` is written at the end of this block, not here: its
@@ -547,9 +553,8 @@ fn write_output(
                 );
             }
 
-            let post_findings_path = output_dir.join("post-crawl-findings.json");
-            // Both cross-page sources, one file. The registry's findings used to
-            // appear in neither this file nor the database.
+            let post_findings_path = output_dir.join("post-crawl-findings.json"); // Both cross-page sources, one file. The registry's findings used to
+                                                                                  // appear in neither this file nor the database.
             let findings_json: Vec<serde_json::Value> = post_findings
                 .iter()
                 .map(|f| {
@@ -572,6 +577,7 @@ fn write_output(
                 findings_json.len(),
                 post_findings_path.display()
             );
+            trace_stages.push(("post-findings".into(), chrono::Utc::now()));
 
             // The eval-kit verdict set rides beside the findings: one
             // verdict per findings URL, gated, as an estate.data
@@ -589,6 +595,7 @@ fn write_output(
             let verdicts_path = output_dir.join("verdicts.json");
             std::fs::write(&verdicts_path, verdicts_envelope + "\n")?;
             tracing::info!("Wrote verdict envelope to {}", verdicts_path.display());
+            trace_stages.push(("verdicts".into(), chrono::Utc::now()));
         }
 
         // Measurements are excluded from `crawl-results.json`, the console
@@ -604,6 +611,7 @@ fn write_output(
         let page_metrics = storage.get_page_metrics(&result.crawl_id)?;
         let metrics_path = output_dir.join("page-metrics.json");
         std::fs::write(&metrics_path, serde_json::to_string_pretty(&page_metrics)?)?;
+        trace_stages.push(("metrics".into(), chrono::Utc::now()));
         tracing::info!(
             "Issues: {} defects. Measurements: {} (excluded from totals; in {})",
             defects,
@@ -631,6 +639,35 @@ fn write_output(
             summary["total_issues"] = serde_json::json!(defects + measurements);
         }
         std::fs::write(&json_path, serde_json::to_string_pretty(&summary)?)?;
+        trace_stages.push(("summary".into(), chrono::Utc::now()));
+
+        // The run trace is the completion artifact (track D): written
+        // last, it names every persistence stage the run performed
+        // with wall-clock offsets — loop detectors read it instead of
+        // inferring liveness from process lists.
+        let stages = trace_stages
+            .iter()
+            .scan(run_started, |prev, (name, at)| {
+                let dur = prev.elapsed();
+                *prev = *at;
+                Some(crawlkit_engine::run_trace::TraceStage {
+                    name: name.clone(),
+                    at: at.to_rfc3339(),
+                    dur_ms: dur.as_millis(),
+                })
+            })
+            .collect::<Vec<_>>();
+        let trace_path = output_dir.join("run-trace.json");
+        std::fs::write(
+            &trace_path,
+            crawlkit_engine::run_trace::envelope_json(
+                &result.crawl_id,
+                &params.url,
+                &stages,
+                &chrono::Utc::now().to_rfc3339(),
+            ) + "\n",
+        )?;
+        tracing::info!("Wrote run trace to {}", trace_path.display());
         split = (defects, measurements);
     }
     Ok(split)

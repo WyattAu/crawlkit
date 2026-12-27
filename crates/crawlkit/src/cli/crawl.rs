@@ -384,10 +384,17 @@ fn write_output(
     output_dir: &std::path::Path,
     run_started: std::time::Instant,
 ) -> Result<(usize, usize)> {
-    let mut trace_stages: Vec<(String, chrono::DateTime<chrono::Utc>)> = Vec::new();
+    let mut trace_stages: Vec<(String, std::time::Instant, chrono::DateTime<chrono::Utc>)> =
+        Vec::new();
     // The crawl stage closed when the engine returned; everything below
-    // is persistence, timed from run start.
-    trace_stages.push(("crawl".into(), chrono::Utc::now()));
+    // is persistence, timed from run start. Each entry keeps its
+    // completion Instant (monotonic) for duration math, plus the
+    // RFC3339 stamp for the emitted trace.
+    trace_stages.push((
+        "crawl".into(),
+        std::time::Instant::now(),
+        chrono::Utc::now(),
+    ));
     let mut split = (0, 0);
     if params.format == "json" || params.format == "all" {
         // `crawl-results.json` is written at the end of this block, not here: its
@@ -577,7 +584,11 @@ fn write_output(
                 findings_json.len(),
                 post_findings_path.display()
             );
-            trace_stages.push(("post-findings".into(), chrono::Utc::now()));
+            trace_stages.push((
+                "post-findings".into(),
+                std::time::Instant::now(),
+                chrono::Utc::now(),
+            ));
 
             // The eval-kit verdict set rides beside the findings: one
             // verdict per findings URL, gated, as an estate.data
@@ -595,7 +606,11 @@ fn write_output(
             let verdicts_path = output_dir.join("verdicts.json");
             std::fs::write(&verdicts_path, verdicts_envelope + "\n")?;
             tracing::info!("Wrote verdict envelope to {}", verdicts_path.display());
-            trace_stages.push(("verdicts".into(), chrono::Utc::now()));
+            trace_stages.push((
+                "verdicts".into(),
+                std::time::Instant::now(),
+                chrono::Utc::now(),
+            ));
         }
 
         // Measurements are excluded from `crawl-results.json`, the console
@@ -611,7 +626,11 @@ fn write_output(
         let page_metrics = storage.get_page_metrics(&result.crawl_id)?;
         let metrics_path = output_dir.join("page-metrics.json");
         std::fs::write(&metrics_path, serde_json::to_string_pretty(&page_metrics)?)?;
-        trace_stages.push(("metrics".into(), chrono::Utc::now()));
+        trace_stages.push((
+            "metrics".into(),
+            std::time::Instant::now(),
+            chrono::Utc::now(),
+        ));
         tracing::info!(
             "Issues: {} defects. Measurements: {} (excluded from totals; in {})",
             defects,
@@ -639,7 +658,11 @@ fn write_output(
             summary["total_issues"] = serde_json::json!(defects + measurements);
         }
         std::fs::write(&json_path, serde_json::to_string_pretty(&summary)?)?;
-        trace_stages.push(("summary".into(), chrono::Utc::now()));
+        trace_stages.push((
+            "summary".into(),
+            std::time::Instant::now(),
+            chrono::Utc::now(),
+        ));
 
         // The run trace is the completion artifact (track D): written
         // last, it names every persistence stage the run performed
@@ -647,15 +670,13 @@ fn write_output(
         // inferring liveness from process lists.
         let stages = trace_stages
             .iter()
-            .scan(run_started, |prev, (name, at)| {
-                let dur = prev.elapsed();
-                *prev = *at;
-                Some(crawlkit_engine::run_trace::TraceStage {
+            .map(
+                |(name, instant, at)| crawlkit_engine::run_trace::TraceStage {
                     name: name.clone(),
                     at: at.to_rfc3339(),
-                    dur_ms: dur.as_millis(),
-                })
-            })
+                    dur_ms: instant.duration_since(run_started).as_millis(),
+                },
+            )
             .collect::<Vec<_>>();
         let trace_path = output_dir.join("run-trace.json");
         std::fs::write(

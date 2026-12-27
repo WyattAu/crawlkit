@@ -263,9 +263,9 @@ fn run_crawl(profile: AnalyzerProfile) -> RunStats {
     // crawl id the engine generated (the last row inserted).
     let crawls = storage.list_crawls().unwrap();
     let crawl_id = crawls.last().map(|(id, _)| id).expect("crawl row exists");
-    let pages = storage.get_pages(&crawl_id, READBACK_LIMIT).unwrap();
+    let pages = storage.get_pages(crawl_id, READBACK_LIMIT).unwrap();
     let issues = storage
-        .get_issues(&crawl_id, &crawlkit_engine::storage::IssueFilter::default())
+        .get_issues(crawl_id, &crawlkit_engine::storage::IssueFilter::default())
         .unwrap();
     let after_readback = Phase::take();
 
@@ -416,8 +416,8 @@ fn heap_attribution_10k_phase_and_ablation() {
         "note": "dhat instruments the Rust allocator only. Peak attribution: core ran first (clean globals); full peak asserted > core peak. curr_bytes timeline splits during-crawl vs post-crawl.",
         "core": {
             "pages_crawled": core.pages_crawled,
-            "crawl_alloc_mb": (core_crawl / 1024 / 1024) as u64,
-            "readback_alloc_mb": (core_readback / 1024 / 1024) as u64,
+            "crawl_alloc_mb": core_crawl / 1024 / 1024,
+            "readback_alloc_mb": core_readback / 1024 / 1024,
             "peak_mb": (core.peak_bytes / 1024 / 1024) as u64,
             "crawl_curr_peak_mb": (core.crawl_curr_peak / 1024 / 1024) as u64,
             "post_crawl_curr_peak_mb": (core.post_crawl_curr_peak / 1024 / 1024) as u64,
@@ -426,8 +426,8 @@ fn heap_attribution_10k_phase_and_ablation() {
         },
         "full": {
             "pages_crawled": full.pages_crawled,
-            "crawl_alloc_mb": (full_crawl / 1024 / 1024) as u64,
-            "readback_alloc_mb": (full_readback / 1024 / 1024) as u64,
+            "crawl_alloc_mb": full_crawl / 1024 / 1024,
+            "readback_alloc_mb": full_readback / 1024 / 1024,
             "peak_mb": (full.peak_bytes / 1024 / 1024) as u64,
             "crawl_curr_peak_mb": (full.crawl_curr_peak / 1024 / 1024) as u64,
             "post_crawl_curr_peak_mb": (full.post_crawl_curr_peak / 1024 / 1024) as u64,

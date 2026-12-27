@@ -379,7 +379,7 @@ mod tests {
         let queue = DistributedQueue::new(&redis_url(), &crawl_id).unwrap();
         queue.clear().await.unwrap();
         let entry = crawlkit_engine::distributed_queue::DistributedQueueEntry::new(
-            &format!("https://example.com/{}", now_ms()),
+            format!("https://example.com/{}", now_ms()),
             0,
             10,
             now_ms(),
@@ -428,7 +428,7 @@ mod tests {
         let queue = DistributedQueue::new(&redis_url(), &crawl_id).unwrap();
         queue.clear().await.unwrap();
         let entry = crawlkit_engine::distributed_queue::DistributedQueueEntry::new(
-            &format!("https://example.com/{}", now_ms()),
+            format!("https://example.com/{}", now_ms()),
             0,
             10,
             now_ms(),

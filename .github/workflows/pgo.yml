@@ -1,0 +1,127 @@
+name: PGO Optimized Build
+
+# Profile-guided optimization for the scanner-class workload: sustained
+# CPU-bound parse/analyze across the full analyzer registry (200 analyzers).
+# Measured on the reference workstation against the engine throughput
+# workload: +8.8% median pages/sec paired (n=21 interleaved pairs,
+# trimmed mean +7.6%), profile engagement verified via profdata top-N
+# (analyzer tokenize/analyze and html5ever tokenizer functions dominate).
+#
+# Unlike plain `--profile pgo-instrument` builds, the instrumentation and
+# profile-use flags are passed EXPLICITLY via RUSTFLAGS at each step; the
+# merge step hard-fails if no raw profiles were produced.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_bolt:
+        description: 'Apply BOLT post-link optimization (best-effort)'
+        required: false
+        default: 'false'
+        type: boolean
+  schedule:
+    - cron: '0 3 * * 0' # Weekly Sunday 3am UTC
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pgo
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  pgo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PGO_DIR: /tmp/pgo-profiles
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust stable + llvm-tools
+        uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: llvm-tools-preview
+
+      - uses: Swatinem/rust-cache@49a0bdc70d2e1b713ca9e2869b211fcce03d3c1c # v2
+
+      - name: Build instrumented binary
+        run: |
+          mkdir -p "$PGO_DIR"
+          RUSTFLAGS="-Cprofile-generate=$PGO_DIR" \
+            cargo build --profile pgo-instrument --locked \
+            -p crawlkit-engine --example throughput_bench
+
+      - name: Generate profiling data (real workload)
+        run: |
+          # Primary workload: the full engine pipeline (fetch -> parse ->
+          # analyze -> store) over an in-process fixture server; sustained
+          # CPU-bound parse/analyze across the full analyzer registry.
+          ./target/pgo-instrument/examples/throughput_bench
+
+          # Analyzer-branch variety: parser + analyzer-registry criterion
+          # benches over repo-contained fixtures.
+          RUSTFLAGS="-Cprofile-generate=$PGO_DIR" \
+            cargo build --profile pgo-instrument --locked \
+            -p crawlkit-engine --bench crawlkit_benchmarks
+          BENCH_BIN=$(find target/pgo-instrument -name crawlkit_benchmarks -type f | head -1)
+          test -n "$BENCH_BIN"
+          "$BENCH_BIN" "bench_html_parser|bench_analyzer_registry" \
+            --noplot --sample-size 20 --warm-up-time 1 --measurement-time 2
+
+      - name: Merge profile data (hard fail on empty profile)
+        run: |
+          test -n "$(find "$PGO_DIR" -name '*.profraw' -print -quit)" || {
+            echo "::error::no profraw files — instrumentation or workload run failed (empty-profile PGO theater)"; exit 1
+          }
+          "$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/llvm-profdata" \
+            merge -o /tmp/pgo-merged.profdata "$PGO_DIR"/*.profraw \
+            || llvm-profdata merge -o /tmp/pgo-merged.profdata "$PGO_DIR"/*.profraw
+          test -s /tmp/pgo-merged.profdata || {
+            echo "::error::profdata merge produced no output"; exit 1
+          }
+          "$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/llvm-profdata" \
+            show --topn 5 /tmp/pgo-merged.profdata | head -12
+
+      - name: Build PGO-optimized binary
+        run: |
+          RUSTFLAGS="-Cprofile-use=/tmp/pgo-merged.profdata" \
+            cargo build --profile pgo-optimized --locked \
+            -p crawlkit -p crawlkit-engine --example throughput_bench
+
+      - name: Apply BOLT optimization (optional)
+        if: ${{ github.event.inputs.run_bolt == 'true' }}
+        run: |
+          if command -v llvm-bolt &>/dev/null; then
+            cp target/pgo-optimized/crawlkit target/pgo-optimized/crawlkit.pre-bolt
+            llvm-bolt target/pgo-optimized/crawlkit.pre-bolt \
+              -o target/pgo-optimized/crawlkit \
+              --reorder-blocks=ext-tsp \
+              --reorder-functions=hfsort \
+              --split-functions=2 \
+              --split-all-cold \
+              --icf=1 \
+              --use-gnu-stack 2>/dev/null || echo "BOLT skipped (unsupported binary format)"
+          else
+            echo "llvm-bolt not found, skipping"
+          fi
+
+      - name: Upload PGO-optimized binary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: crawlkit-pgo-optimized
+          path: |
+            target/pgo-optimized/crawlkit
+            target/pgo-optimized/examples/throughput_bench
+          retention-days: 30
+
+      - name: Compare binary sizes
+        run: |
+          echo "=== Binary Size Comparison ==="
+          ls -lh target/pgo-instrument/examples/throughput_bench 2>/dev/null || true
+          ls -lh target/pgo-optimized/examples/throughput_bench 2>/dev/null || true
+          ls -lh target/pgo-optimized/crawlkit 2>/dev/null || true

@@ -92,6 +92,17 @@ opt-level = 3
 strip = true
 panic = "abort"
 
+# PGO step 1: instrumented build. Must be compiled with
+# RUSTFLAGS="-Cprofile-generate=<dir>" (see .github/workflows/pgo.yml);
+# the profile alone does NOT instrument anything.
+[profile.pgo-instrument]
+inherits = "release"
+
+# PGO step 3: profile-guided optimized build. Must be compiled with
+# RUSTFLAGS="-Cprofile-use=<merged.profdata>".
+[profile.pgo-optimized]
+inherits = "release"
+
 [workspace.metadata.fuzz]
 targets = ["fuzz_parser"]
 

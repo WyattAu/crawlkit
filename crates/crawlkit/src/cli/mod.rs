@@ -32,6 +32,8 @@ pub mod rank;
 #[cfg(feature = "full")]
 pub mod report;
 #[cfg(feature = "full")]
+pub mod run_signal;
+#[cfg(feature = "full")]
 pub mod schedule;
 /// Shared polite fetch loop behind `clone` and `md` (GAP G8).
 #[cfg(feature = "full")]

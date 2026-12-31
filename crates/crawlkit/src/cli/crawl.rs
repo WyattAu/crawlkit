@@ -689,6 +689,11 @@ fn write_output(
             ) + "\n",
         )?;
         tracing::info!("Wrote run trace to {}", trace_path.display());
+        // Fire-and-forget: write_output is sync; the runtime is live on
+        // the crawl path, so the signal sends from a spawned task and
+        // never blocks or fails the crawl (SIG-5).
+        #[cfg(feature = "full")]
+        tokio::spawn(super::run_signal::emit(summary.clone()));
         split = (defects, measurements);
     }
     Ok(split)

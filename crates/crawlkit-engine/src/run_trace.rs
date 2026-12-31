@@ -9,6 +9,35 @@
 //! Schema: docs/schema/run-trace.schema.json. Kind:
 //! [`RUN_TRACE_KIND`].
 
+/// Parse a run-trace envelope's JSON into its stages, validating the
+/// kind. The consumer side of [`envelope_json`]: supervisors and
+/// humans feed emitted traces back through here, then [`detect`].
+///
+/// # Errors
+///
+/// Returns the serde or kind-mismatch message when `raw` is not a
+/// valid `RUN_TRACE_KIND` envelope.
+pub fn parse_envelope(raw: &str) -> Result<Vec<TraceStage>, String> {
+    #[derive(serde::Deserialize)]
+    struct Envelope {
+        kind: String,
+        data: Stages,
+    }
+    #[derive(serde::Deserialize)]
+    struct Stages {
+        stages: Vec<TraceStage>,
+    }
+    let env: Envelope =
+        serde_json::from_str(raw).map_err(|e| format!("not a valid run-trace envelope: {e}"))?;
+    if env.kind != RUN_TRACE_KIND {
+        return Err(format!(
+            "kind mismatch: expected {RUN_TRACE_KIND}, got {}",
+            env.kind
+        ));
+    }
+    Ok(env.data.stages)
+}
+
 /// The envelope kind for crawl run traces.
 pub const RUN_TRACE_KIND: &str = "crawlkit.run-trace.v1";
 
@@ -164,7 +193,7 @@ mod detector_tests {
 }
 
 /// One completed persistence stage of a crawl run.
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct TraceStage {
     /// Stage name (`crawl`, `post-findings`, `verdicts`, `metrics`,
     /// `summary`).

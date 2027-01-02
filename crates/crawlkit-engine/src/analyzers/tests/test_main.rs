@@ -2271,7 +2271,7 @@ fn test_ssl_valid_certificate() {
         issuer: Some("Let's Encrypt".to_string()),
         san_entries: vec!["example.com".to_string(), "www.example.com".to_string()],
         not_before: Some("2025-01-01T00:00:00Z".to_string()),
-        not_after: Some("2027-01-01T00:00:00Z".to_string()),
+        not_after: Some("2099-01-01T00:00:00Z".to_string()),
         is_valid_chain: true,
         is_self_signed: false,
         signature_algorithm: Some("SHA256withRSA".to_string()),

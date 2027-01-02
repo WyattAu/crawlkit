@@ -182,6 +182,10 @@ criteria = "safe-to-deploy"
 version = "1.1.2"
 criteria = "safe-to-deploy"
 
+[[exemptions.atomic-write-kit]]
+version = "0.1.1"
+criteria = "safe-to-deploy"
+
 [[exemptions.autocfg]]
 version = "1.5.1"
 criteria = "safe-to-deploy"
@@ -734,6 +738,14 @@ criteria = "safe-to-deploy"
 version = "0.3.14"
 criteria = "safe-to-deploy"
 
+[[exemptions.estate-data-derive]]
+version = "0.2.0"
+criteria = "safe-to-deploy"
+
+[[exemptions.estate-data-kit]]
+version = "0.2.0"
+criteria = "safe-to-deploy"
+
 [[exemptions.etcetera]]
 version = "0.11.0"
 criteria = "safe-to-deploy"
@@ -1104,6 +1116,26 @@ criteria = "safe-to-deploy"
 
 [[exemptions.ittapi-sys]]
 version = "0.4.0"
+criteria = "safe-to-deploy"
+
+[[exemptions.jiff]]
+version = "1.2.0"
+criteria = "safe-to-deploy"
+
+[[exemptions.jiff-core]]
+version = "1.1.2"
+criteria = "safe-to-deploy"
+
+[[exemptions.jiff-static]]
+version = "1.2.0"
+criteria = "safe-to-deploy"
+
+[[exemptions.jiff-tzdb]]
+version = "1.0.1"
+criteria = "safe-to-deploy"
+
+[[exemptions.jiff-tzdb-platform]]
+version = "1.0.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.jni]]
@@ -1552,6 +1584,10 @@ criteria = "safe-to-deploy"
 
 [[exemptions.portable-atomic]]
 version = "1.14.0"
+criteria = "safe-to-deploy"
+
+[[exemptions.portable-atomic-util]]
+version = "0.2.8"
 criteria = "safe-to-deploy"
 
 [[exemptions.postcard]]

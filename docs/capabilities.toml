@@ -20,7 +20,7 @@ unique_analyzer_types = 797
 # Distinct finding codes emitted by the default registry on a representative
 # census page (see crawlkit_engine::manifest::generate). This is a lower bound
 # on the total check inventory, not the full catalogue size.
-finding_code_count = 71
+finding_code_count = 72
 profile_count = 4
 
 [claims]

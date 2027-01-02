@@ -689,6 +689,31 @@ fn write_output(
             ) + "\n",
         )?;
         tracing::info!("Wrote run trace to {}", trace_path.display());
+        // Page-level records: spool + manifest on disk, manifest-only batch
+        // event on the bus (SIG-2, SIG-3, SIG-7). Best-effort: a spool
+        // failure logs and never fails the crawl.
+        #[cfg(feature = "full")]
+        {
+            let pages = storage
+                .get_pages(&result.crawl_id, result.pages_stored.max(1))
+                .unwrap_or_default();
+            match super::run_signal::write_pages_batch(
+                output_dir,
+                &result.crawl_id,
+                &pages,
+                &chrono::Utc::now().to_rfc3339(),
+            ) {
+                Ok(Some(env)) => {
+                    tracing::info!(
+                        "Wrote {} page records to pages.jsonl (+ manifest)",
+                        pages.len()
+                    );
+                    tokio::spawn(super::run_signal::emit_batch(env));
+                }
+                Ok(None) => {}
+                Err(e) => tracing::warn!("pages batch not written: {e}"),
+            }
+        }
         // Fire-and-forget: write_output is sync; the runtime is live on
         // the crawl path, so the signal sends from a spawned task and
         // never blocks or fails the crawl (SIG-5).

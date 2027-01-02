@@ -123,6 +123,7 @@ envstack = { workspace = true, optional = true }
 dhat = { workspace = true, optional = true }
 loop-retry = { workspace = true, features = ["tracing"] }
 webhookkit = { workspace = true, features = ["send"] }
+estate-data-kit = { version = "0.2", optional = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
@@ -147,6 +148,7 @@ full = [
     "sha2",
     "dirs",
     "envstack",
+    "dep:estate-data-kit",
 ]
 # Queue dead-letter operator surface (ADR-015 §3): pulls the engine's
 # `unstable` distributed queue module for the `queue` command only.
